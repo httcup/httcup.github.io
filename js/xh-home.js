@@ -845,10 +845,16 @@
     }
     for (var i = 0; i < opts.length; i++) {
       opts[i].addEventListener('click', function () {
+        var was = state.engine;
         state.engine = this.getAttribute('data-value');
         state.engineEl = this;
         sync();
-        if (state.engine !== 'local' && state.query) clearSearch();
+        /* 换引擎时不再清空搜索框：多数人是先在本站筛一遍、看清了要什么，再换个引擎去搜，
+           这时候把刚打的字清掉等于白敲。框里的词原样留着，点搜索按钮直接带走。
+           只有切回「本站」时才按框里的词重新筛一次，避免「在外面改过词、回来还显示旧结果」。 */
+        var inp = $('#searchInput');
+        var q = inp ? inp.value.trim() : '';
+        if (state.engine === 'local' && was !== 'local' && q && q !== state.query) runSearch(q);
       });
     }
     sync();
