@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="robots" content="noindex, nofollow">
+	<meta http-equiv="Content-Security-Policy"
+		content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+	<title>书签后台 · 小胡小胡的书签收藏</title>
+	<link rel="icon" type="image/png" sizes="32x32" href="../assets/icon/icon-32.png">
+	<link rel="icon" type="image/png" sizes="16x16" href="../assets/icon/icon-16.png">
+	<link rel="stylesheet" href="admin.css?v=20261217a">
+	<!-- 放在 head 里同步执行：先定好主题避免闪烁，DOM 就绪后再初始化界面 -->
+	<script src="admin.js?v=20261217a"></script>
+</head>
+
+<body>
+	<!-- 启动占位 -->
+	<div id="boot" class="boot">
+		<span class="spin spin-lg" aria-hidden="true"></span>
+		<span id="bootText">正在连接书签库…</span>
+	</div>
+
+	<!-- ========== 登录 ========== -->
+	<section id="loginView" class="login" hidden>
+		<div class="login-card">
+			<div class="login-brand">
+				<img src="../assets/avatar.jpg" alt="" width="46" height="46">
+				<div>
+					<h1>书签后台</h1>
+					<p>小胡小胡的书签收藏 · xhxh.vip</p>
+				</div>
+			</div>
+			<p class="login-lead">用 GitHub 令牌连接仓库，像整理收藏夹一样管理 <code>json/pintree.json</code>。保存的改动先留在本地，点「发布」后提交到 GitHub，Pages 会自动更新站点。</p>
+
+			<form id="loginForm" novalidate>
+				<div class="field">
+					<label for="tokenInput">GitHub 访问令牌（Fine-grained PAT）</label>
+					<div class="input-wrap">
+						<input id="tokenInput" class="input" type="password" placeholder="github_pat_… 或 ghp_…" autocomplete="off" spellcheck="false" autocapitalize="off">
+						<button type="button" class="input-eye" id="tokenEye" aria-label="显示令牌" title="显示 / 隐藏令牌"></button>
+					</div>
+					<p class="hint">令牌只保存在当前浏览器（localStorage / sessionStorage），不会上传到任何第三方。</p>
+				</div>
+				<label class="check"><input type="checkbox" id="rememberInput" checked><span>在这台设备上记住令牌（不勾选则关闭浏览器后失效）</span></label>
+				<div id="loginError" class="alert alert-err" role="alert" hidden></div>
+				<button type="submit" class="btn btn-primary btn-lg btn-block" id="loginBtn">连接 GitHub</button>
+			</form>
+
+			<details class="login-help">
+				<summary>怎么获取令牌？仓库或分支不对怎么办？</summary>
+				<div class="help-body">
+					<ol>
+						<li>打开 GitHub 的 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained personal access token</a> 新建页面。</li>
+						<li><b>Repository access</b> 选 <i>Only select repositories</i>，只勾选 <code>httcup/httcup.github.io</code>。</li>
+						<li><b>Permissions → Repository permissions → Contents</b> 设为 <i>Read and write</i>（Metadata 会自动变为 Read-only）。</li>
+						<li>设置一个过期时间并生成令牌，复制 <code>github_pat_…</code> 粘贴到上面即可。</li>
+					</ol>
+					<div class="repo-fields">
+						<div class="field"><label for="cfgOwner">仓库所有者</label><input id="cfgOwner" class="input" type="text" spellcheck="false" autocapitalize="off"></div>
+						<div class="field"><label for="cfgRepo">仓库名</label><input id="cfgRepo" class="input" type="text" spellcheck="false" autocapitalize="off"></div>
+						<div class="field"><label for="cfgBranch">分支</label><input id="cfgBranch" class="input" type="text" spellcheck="false" autocapitalize="off"></div>
+						<div class="field"><label for="cfgPath">数据文件路径</label><input id="cfgPath" class="input" type="text" spellcheck="false" autocapitalize="off"></div>
+					</div>
+				</div>
+			</details>
+		</div>
+	</section>
+
+	<!-- ========== 后台主体 ========== -->
+	<div id="app" class="app" hidden>
+		<header class="topbar">
+			<button class="icon-btn side-toggle" id="sideToggle" type="button" aria-label="打开分类列表"></button>
+			<a class="brand" href="../" target="_blank" rel="noopener" title="打开前台书签站">
+				<img src="../assets/avatar.jpg" alt="" width="26" height="26">
+				<span class="brand-txt">
+					<span class="brand-name">书签后台</span>
+					<span class="brand-sub" id="repoBadge"></span>
+				</span>
+			</a>
+			<div class="gsearch" role="search">
+				<span class="gsearch-ico" id="gsearchIco" aria-hidden="true"></span>
+				<input id="globalSearch" type="search" placeholder="搜索全部书签、分类…" autocomplete="off" spellcheck="false" aria-label="搜索全部书签和分类">
+				<kbd id="gsearchKbd">⌘K</kbd>
+			</div>
+			<div class="top-actions">
+				<span id="statusPill" class="pill"></span>
+				<button class="icon-btn" id="undoBtn" type="button" title="撤销 (⌘Z)" aria-label="撤销"></button>
+				<button class="icon-btn" id="redoBtn" type="button" title="重做 (⇧⌘Z)" aria-label="重做"></button>
+				<button class="btn btn-primary" id="publishBtn" type="button"></button>
+				<button class="icon-btn" id="settingsBtn" type="button" title="设置" aria-label="设置"></button>
+			</div>
+		</header>
+
+		<div id="draftBar" class="banner" hidden></div>
+
+		<div class="layout">
+			<aside class="sidebar" id="sidebar" aria-label="分类导航">
+				<div class="side-head">
+					<span class="side-title">全部分类</span>
+					<button class="btn btn-sm" id="newRootFolderBtn" type="button"></button>
+				</div>
+				<div class="side-filter">
+					<input id="treeFilter" class="input input-sm" type="search" placeholder="筛选分类名称…" autocomplete="off" spellcheck="false" aria-label="筛选分类">
+				</div>
+				<nav class="tree" id="tree"></nav>
+				<div class="side-foot">
+					<a href="../" target="_blank" rel="noopener">打开前台站点 ↗</a>
+					<a href="https://github.com/httcup/httcup.github.io/actions" target="_blank" rel="noopener">部署记录 ↗</a>
+				</div>
+			</aside>
+			<div class="side-back" id="sideBack" hidden></div>
+
+			<main class="main" id="main">
+				<div id="view"></div>
+			</main>
+		</div>
+
+		<div class="batch-bar" id="batchBar" hidden></div>
+	</div>
+
+	<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+	<dialog id="modal" class="modal"></dialog>
+</body>
+
+</html>
