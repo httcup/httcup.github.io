@@ -69,5 +69,10 @@
   {
     "name": "香水时代",
     "value": "https://www.nosetime.com/search.php?x=0&y=0&word="
+  },
+  {
+    "name": "连通性测试引擎",
+    "value": "https://test.example.com/search?q=",
+    "copy": true
   }
 ]
