@@ -26,7 +26,7 @@
 
   /* ---------- 常量 ---------- */
   var API_BASE = window.__ADMIN_API_BASE__ || 'https://api.github.com';
-  var DEFAULTS = { owner: 'httcup', repo: 'httcup.github.io', branch: 'gh-pages', path: 'json/pintree.json' };
+  var DEFAULTS = { owner: 'httcup', repo: 'httcup.github.io', branch: 'gh-pages', path: 'json/pintree.json', enginesPath: 'json/engines.json' };
   var CFG_KEY = 'xh-admin-config';
   var TOKEN_KEY = 'xh-admin-token';
   var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
@@ -61,7 +61,10 @@
     key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l3 3"/></svg>',
     sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
     moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>',
-    logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>'
+    logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>',
+    compass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.6 8.4-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1Z"/></svg>',
+    arrowUp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    arrowDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>'
   };
 
   /* ---------- 小工具 ---------- */
@@ -106,9 +109,13 @@
     cfg: null,
     token: '',
     user: null,
+    section: 'bookmarks', // 当前视图：bookmarks（书签分类）| engines（搜索引擎）
     data: null,          // 完整书签数组（与 pintree.json 同构）
-    sha: null,           // 远端文件 blob sha（发布时作为乐观锁）
-    baseJson: '',        // 最近一次与远端同步时的 JSON 字符串
+    engines: [],         // 搜索引擎数组（与 engines.json 同构）
+    sha: null,           // 书签数据远端 blob sha（发布时用于校验远端未变化）
+    enginesSha: null,    // 搜索引擎配置远端 blob sha（文件不存在时为 null）
+    baseDataJson: '',    // 最近一次与远端同步时的书签 JSON 字符串
+    baseEnginesJson: '', // 最近一次与远端同步时的搜索引擎 JSON 字符串
     path: [],            // 当前所在分类的节点链（从根开始）
     expanded: new Set(), // 侧栏展开的分类节点
     selected: new Set(), // 当前分类里勾选的 link 节点
@@ -117,6 +124,8 @@
     query: '',           // 全局搜索关键词
     sidebarFilter: '',
     highlight: null,     // 需要闪烁定位的 link 节点
+    dataDirty: false,
+    enginesDirty: false,
     dirty: false,
     draftInfo: null
   };
@@ -174,8 +183,11 @@
   function repoPath() {
     return '/repos/' + encodeURIComponent(state.cfg.owner) + '/' + encodeURIComponent(state.cfg.repo);
   }
-  function contentsPath() {
-    return repoPath() + '/contents/' + state.cfg.path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  function encodeRepoPath(path) {
+    return String(path || '').split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  }
+  function contentsUrl(path) {
+    return repoPath() + '/contents/' + encodeRepoPath(path);
   }
   function fetchRawContents(url) {
     return fetch(url, {
@@ -197,20 +209,41 @@
     });
   }
 
-  /* 读取远端数据：先用 contents 元数据拿 sha 与 base64 内容；
-     文件超过 1MB 时 contents 不再返回 content，退回 raw 接口。 */
+  /* 读取单个文本文件：先用 contents 元数据拿 sha 与 base64 内容；
+     文件超过 1MB 时 contents 不再返回 content，退回 raw 接口。
+     optional=true 时 404 视为「文件还不存在」（sha 为 null，text 为 null）。 */
+  function fetchTextFile(path, optional) {
+    var ref = '?ref=' + encodeURIComponent(state.cfg.branch);
+    return api(contentsUrl(path) + ref).then(function (meta) {
+      if (Array.isArray(meta)) throw new Error('数据路径指向的是一个文件夹，请填写完整的文件路径：' + path);
+      if (!meta || !meta.sha) throw new Error('远端没有返回文件信息：' + path);
+      var sha = meta.sha;
+      if (meta.content && meta.encoding === 'base64') {
+        return { sha: sha, text: decodeB64(meta.content) };
+      }
+      return fetchRawContents(contentsUrl(path) + ref).then(function (text) {
+        return { sha: sha, text: text };
+      });
+    }, function (err) {
+      if (optional && err && err.status === 404) return { sha: null, text: null };
+      throw err;
+    });
+  }
+
+  /* 读取远端：书签数据（必需）+ 搜索引擎配置（可选，缺失时用内置默认列表） */
   function loadRemote(cfg, token) {
     state.cfg = cfg;
     state.token = token;
     return api('/user').then(function (user) {
       state.user = user;
-      return api(contentsPath() + '?ref=' + encodeURIComponent(cfg.branch));
-    }).then(function (meta) {
-      if (Array.isArray(meta)) throw new Error('数据路径指向的是一个文件夹，请填写完整的文件路径（如 json/pintree.json）。');
-      if (!meta || !meta.sha) throw new Error('远端没有返回文件信息，请检查仓库、分支和路径。');
-      state.sha = meta.sha;
-      if (meta.content && meta.encoding === 'base64') return decodeB64(meta.content);
-      return fetchRawContents(contentsPath() + '?ref=' + encodeURIComponent(cfg.branch));
+      return Promise.all([fetchTextFile(cfg.path, false), fetchTextFile(cfg.enginesPath, true)]);
+    }).then(function (arr) {
+      return {
+        dataSha: arr[0].sha,
+        dataText: arr[0].text,
+        enginesSha: arr[1].sha,
+        enginesText: arr[1].text
+      };
     });
   }
 
@@ -235,7 +268,7 @@
      配置 / 令牌存储
      ========================================================================== */
   function loadCfg() {
-    var cfg = { owner: DEFAULTS.owner, repo: DEFAULTS.repo, branch: DEFAULTS.branch, path: DEFAULTS.path, remember: true };
+    var cfg = { owner: DEFAULTS.owner, repo: DEFAULTS.repo, branch: DEFAULTS.branch, path: DEFAULTS.path, enginesPath: DEFAULTS.enginesPath, remember: true };
     try {
       var raw = localStorage.getItem(CFG_KEY);
       if (raw) {
@@ -245,6 +278,7 @@
           if (obj.repo) cfg.repo = String(obj.repo);
           if (obj.branch) cfg.branch = String(obj.branch);
           if (obj.path) cfg.path = String(obj.path);
+          if (obj.enginesPath) cfg.enginesPath = String(obj.enginesPath);
         }
       }
     } catch (e) {}
@@ -262,7 +296,7 @@
   }
   function saveAuth(cfg, token, remember) {
     try {
-      localStorage.setItem(CFG_KEY, JSON.stringify({ owner: cfg.owner, repo: cfg.repo, branch: cfg.branch, path: cfg.path }));
+      localStorage.setItem(CFG_KEY, JSON.stringify({ owner: cfg.owner, repo: cfg.repo, branch: cfg.branch, path: cfg.path, enginesPath: cfg.enginesPath }));
       localStorage.removeItem(TOKEN_KEY);
       sessionStorage.removeItem(TOKEN_KEY);
       (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
@@ -307,6 +341,64 @@
     normalizeData(data);
     return data;
   }
+
+  /* ---------- 搜索引擎配置 ---------- */
+  function defaultEngines() {
+    return normalizeEngines([
+      { name: '本站', value: 'local' },
+      { name: 'DeepSeek', value: 'https://chat.deepseek.com/?q=', copy: true },
+      { name: '元宝', value: 'https://so.qq.com/isearch?query=' },
+      { name: '豆包', value: 'https://www.doubao.com/chat/?q=', copy: true },
+      { name: 'ChatGPT', value: 'https://chatgpt.com/?q=', copy: true },
+      { name: '谷歌', value: 'https://www.google.com.hk/search?hl=zh-CN&q=' },
+      { name: '必应', value: 'https://cn.bing.com/search?q=' },
+      { name: '秘塔', value: 'https://metaso.cn/?q=' },
+      { name: '百度', value: 'https://www.baidu.com/s?wd=' },
+      { name: '影视', value: 'https://soupian.pro/search?key=' },
+      { name: '懂片帝', value: 'https://dongpian1.com/session/new?prompt=' },
+      { name: '微博', value: 'https://s.weibo.com/weibo/' },
+      { name: '抖音', value: 'https://www.douyin.com/search/' },
+      { name: 'B站', value: 'https://search.bilibili.com/all?keyword=' },
+      { name: '小红书', value: 'https://www.xiaohongshu.com/search_result?keyword=' },
+      { name: '下厨房', value: 'https://www.xiachufang.com/search/?keyword=' },
+      { name: '香水时代', value: 'https://www.nosetime.com/search.php?x=0&y=0&word=' }
+    ]);
+  }
+  /* 规整成统一结构：{ name, value, copy?, hidden? }，value 为 "local" 的「本站」固定在第一位，
+     不可隐藏；字段顺序固定，保证序列化结果稳定（方便比较脏状态和生成干净的 diff） */
+  function normalizeEngines(list) {
+    var out = [], local = null;
+    (Array.isArray(list) ? list : []).forEach(function (it) {
+      if (!it || typeof it !== 'object') return;
+      var name = String(it.name == null ? '' : it.name).trim();
+      var value = String(it.value == null ? '' : it.value).trim();
+      if (!name || !value) return;
+      if (value === 'local') { if (!local) local = { name: name, value: 'local' }; return; }
+      if (!/^https?:\/\/\S+$/i.test(value)) return;
+      var o = { name: name, value: value };
+      if (it.copy) o.copy = true;
+      if (it.hidden) o.hidden = true;
+      out.push(o);
+    });
+    if (!local) local = { name: '本站', value: 'local' };
+    out.unshift(local);
+    return out;
+  }
+  function serializeEngines(list) {
+    return JSON.stringify(list, null, 2) + '\n';
+  }
+  function parseEngines(text) {
+    if (text == null) return defaultEngines();
+    var list;
+    try {
+      list = JSON.parse(text);
+    } catch (e) {
+      throw new Error('搜索引擎配置文件不是合法的 JSON：' + e.message);
+    }
+    if (!Array.isArray(list)) throw new Error('搜索引擎配置文件格式不符合预期：顶层应为数组');
+    return normalizeEngines(list);
+  }
+  function engineIsLocal(e) { return !!e && e.value === 'local'; }
 
   function rootFolder() { return state.data[0]; }
   function currentFolder() { return state.path[state.path.length - 1] || rootFolder(); }
@@ -447,11 +539,24 @@
      变更 / 撤销 / 草稿
      ========================================================================== */
   function refreshDirty() {
-    state.dirty = JSON.stringify(state.data) !== state.baseJson;
+    state.dataDirty = JSON.stringify(state.data) !== state.baseDataJson;
+    state.enginesDirty = serializeEngines(state.engines) !== state.baseEnginesJson;
+    state.dirty = state.dataDirty || state.enginesDirty;
+  }
+
+  function snapshot() {
+    return {
+      dataJson: JSON.stringify(state.data),
+      enginesJson: serializeEngines(state.engines),
+      path: pathTitles(),
+      section: state.section
+    };
   }
 
   function mutate(label, fn) {
-    state.undo.push({ json: JSON.stringify(state.data), path: pathTitles(), label: label });
+    var snap = snapshot();
+    snap.label = label;
+    state.undo.push(snap);
     if (state.undo.length > 40) state.undo.shift();
     state.redo = [];
     fn();
@@ -461,13 +566,19 @@
     saveDraftSoon();
     render();
   }
+  /* 改搜索引擎配置也走同一个 mutate（快照同时包含书签和引擎两份数据） */
+  function mutateEngines(label, fn) { mutate(label, fn); }
 
   function restoreSnapshot(entry) {
-    state.data = JSON.parse(entry.json);
-    state.path = locate(entry.path);
+    state.data = JSON.parse(entry.dataJson);
+    state.engines = parseEngines(entry.enginesJson);
+    state.section = entry.section === 'engines' ? 'engines' : 'bookmarks';
+    state.path = locate(entry.path || []);
     state.expanded = new Set(state.path);
     state.selected = new Set();
     state.highlight = null;
+    state.query = '';
+    if (dom.globalSearch) dom.globalSearch.value = '';
     refreshDirty();
     saveDraftSoon();
     render();
@@ -476,20 +587,24 @@
   function doUndo() {
     if (!state.undo.length) return;
     var entry = state.undo.pop();
-    state.redo.push({ json: JSON.stringify(state.data), path: pathTitles(), label: entry.label });
+    var cur = snapshot();
+    cur.label = entry.label;
+    state.redo.push(cur);
     restoreSnapshot(entry);
     toast('已撤销：' + entry.label, 'info');
   }
   function doRedo() {
     if (!state.redo.length) return;
     var entry = state.redo.pop();
-    state.undo.push({ json: JSON.stringify(state.data), path: pathTitles(), label: entry.label });
+    var cur = snapshot();
+    cur.label = entry.label;
+    state.undo.push(cur);
     restoreSnapshot(entry);
     toast('已重做：' + entry.label, 'info');
   }
 
   function draftKey() {
-    return 'xh-admin-draft:v1:' + state.cfg.owner + '/' + state.cfg.repo + '@' + state.cfg.branch + ':' + state.cfg.path;
+    return 'xh-admin-draft:v2:' + state.cfg.owner + '/' + state.cfg.repo + '@' + state.cfg.branch + ':' + state.cfg.path + '|' + state.cfg.enginesPath;
   }
   function saveDraftSoon() {
     clearTimeout(draftTimer);
@@ -497,9 +612,12 @@
       try {
         if (state.dirty) {
           localStorage.setItem(draftKey(), JSON.stringify({
-            sha: state.sha,
-            json: JSON.stringify(state.data),
+            dataSha: state.sha,
+            enginesSha: state.enginesSha,
+            dataJson: JSON.stringify(state.data),
+            enginesJson: serializeEngines(state.engines),
             path: pathTitles(),
+            section: state.section,
             savedAt: Date.now()
           }));
         } else {
@@ -525,12 +643,16 @@
   function checkDraft() {
     state.draftInfo = null;
     var d = readDraft();
-    if (!d || typeof d.json !== 'string' || d.json === state.baseJson) { hideDraftBar(); return; }
+    if (!d || typeof d.dataJson !== 'string' || (d.dataJson === state.baseDataJson && d.enginesJson === state.baseEnginesJson)) {
+      hideDraftBar();
+      return;
+    }
     state.draftInfo = d;
+    var stale = d.dataSha !== state.sha || d.enginesSha !== state.enginesSha;
     dom.draftBar.hidden = false;
     dom.draftBar.innerHTML = '';
     dom.draftBar.appendChild(svg('clock'));
-    dom.draftBar.appendChild(el('span', 'banner-text', '发现 ' + timeAgo(d.savedAt) + '保存在本机的未发布草稿' + (d.sha === state.sha ? '' : '（基于旧版本，远端此后有更新）')));
+    dom.draftBar.appendChild(el('span', 'banner-text', '发现 ' + timeAgo(d.savedAt) + '保存在本机的未发布草稿' + (stale ? '（基于旧版本，远端此后有更新）' : '')));
     var r = el('button', 'btn'); r.type = 'button'; r.textContent = '恢复草稿';
     r.addEventListener('click', restoreDraft);
     var x = el('button', 'btn btn-ghost'); x.type = 'button'; x.textContent = '丢弃';
@@ -545,16 +667,26 @@
   }
   function restoreDraft() {
     var d = state.draftInfo || readDraft();
-    if (!d || typeof d.json !== 'string') { hideDraftBar(); return; }
-    var data;
-    try { data = parseData(d.json); } catch (e) { toast('草稿已损坏，无法恢复：' + e.message, 'err'); return; }
+    if (!d || typeof d.dataJson !== 'string') { hideDraftBar(); return; }
+    var data, engines;
+    try {
+      data = parseData(d.dataJson);
+      engines = parseEngines(typeof d.enginesJson === 'string' ? d.enginesJson : null);
+    } catch (e) {
+      toast('草稿已损坏，无法恢复：' + e.message, 'err');
+      return;
+    }
     state.data = data;
+    state.engines = engines;
+    state.section = d.section === 'engines' ? 'engines' : 'bookmarks';
     state.path = locate(d.path || []);
     state.expanded = new Set(state.path);
     state.selected = new Set();
     state.undo = [];
     state.redo = [];
     state.highlight = null;
+    state.query = '';
+    if (dom.globalSearch) dom.globalSearch.value = '';
     refreshDirty();
     if (!state.dirty) removeDraft();
     hideDraftBar();
@@ -697,7 +829,17 @@
   /* ==========================================================================
      渲染 · 侧栏树
      ========================================================================== */
+  function renderEnginesEntry() {
+    if (!dom.enginesEntry) return;
+    var list = state.engines || [];
+    var shown = 0, hidden = 0;
+    list.forEach(function (e) { if (e.hidden) hidden++; else shown++; });
+    dom.enginesEntrySub.textContent = '显示 ' + shown + ' / ' + list.length + (hidden ? ' · 隐藏 ' + hidden + ' 个' : '');
+    dom.enginesEntry.classList.toggle('is-active', state.section === 'engines' && !state.query.trim());
+  }
+
   function renderSidebar() {
+    renderEnginesEntry();
     var box = dom.tree;
     box.innerHTML = '';
     var root = rootFolder();
@@ -720,7 +862,7 @@
       var hasKids = (f.children || []).some(function (c) { return c.type === 'folder'; });
       var open = hasKids && (q ? (childMatch || state.expanded.has(f)) : state.expanded.has(f));
 
-      var row = el('div', 'tree-row' + (currentFolder() === f ? ' is-active' : ''));
+      var row = el('div', 'tree-row' + (currentFolder() === f && state.section === 'bookmarks' && !state.query.trim() ? ' is-active' : ''));
       row.style.paddingLeft = (8 + depth * 14) + 'px';
       row.title = f.title;
       row.setAttribute('data-tree-folder', '1');
@@ -772,6 +914,8 @@
     view.innerHTML = '';
     if (state.query.trim()) {
       renderSearchView(view);
+    } else if (state.section === 'engines') {
+      renderEnginesView(view);
     } else {
       renderFolderView(view);
     }
@@ -781,7 +925,7 @@
   function renderBatchBar() {
     var bar = dom.batchBar;
     var n = state.selected.size;
-    if (!n || state.query.trim() || dom.app.hidden) { bar.hidden = true; bar.innerHTML = ''; return; }
+    if (!n || state.query.trim() || state.section === 'engines' || dom.app.hidden) { bar.hidden = true; bar.innerHTML = ''; return; }
     bar.hidden = false;
     bar.innerHTML = '';
     bar.appendChild(el('span', 'batch-count', '已选 ' + n + ' 项'));
@@ -1024,6 +1168,280 @@
     }
   }
 
+  /* ---------- 搜索引擎视图 ---------- */
+  function renderEnginesView(view) {
+    var list = state.engines || [];
+    var shown = 0, hidden = 0;
+    list.forEach(function (e) { if (e.hidden) hidden++; else shown++; });
+
+    var head = el('div', 'page-head');
+    var titleBox = el('div', 'page-title');
+    titleBox.appendChild(el('h1', '', '搜索引擎'));
+    var meta = el('p', 'page-meta');
+    meta.innerHTML = '共 <b>' + fmt(list.length) + '</b> 个 · 显示 <b>' + fmt(shown) + '</b> 个' + (hidden ? ' · 隐藏 <b>' + fmt(hidden) + '</b> 个' : '');
+    titleBox.appendChild(meta);
+    titleBox.appendChild(el('p', 'page-meta', '管理首页搜索框下方那一排搜索引擎：可新增、修改、拖拽排序、隐藏。改动点右上角「发布」后生效。'));
+    head.appendChild(titleBox);
+    view.appendChild(head);
+
+    var bar = el('div', 'toolbar');
+    function tb(label, icon, cls, fn) {
+      var b = el('button', 'btn ' + (cls || ''));
+      b.type = 'button';
+      if (icon) b.appendChild(svg(icon));
+      b.appendChild(el('span', '', label));
+      b.addEventListener('click', fn);
+      return b;
+    }
+    bar.appendChild(tb('新增搜索引擎', 'plus', 'btn-primary', function () { openEngineModal('add'); }));
+    if (hidden) {
+      bar.appendChild(tb('全部显示（' + hidden + '）', 'eye', '', function () { showAllEngines(); }));
+    }
+    bar.appendChild(el('span', 'spacer'));
+    view.appendChild(bar);
+
+    var sec = el('section', 'section');
+    var sh = el('div', 'section-head');
+    sh.appendChild(el('span', 'section-title', '引擎列表'));
+    sh.appendChild(el('span', 'section-count', String(list.length)));
+    sh.appendChild(el('span', 'section-rule'));
+    sh.appendChild(el('span', 'section-tip', '右侧开关控制显示 / 隐藏 · 拖动左侧手柄排序'));
+    sec.appendChild(sh);
+    var rows = el('div', 'rows');
+    list.forEach(function (e, idx) { rows.appendChild(engineRow(e, idx, list.length)); });
+    sec.appendChild(rows);
+    view.appendChild(sec);
+
+    var localName = list[0] && engineIsLocal(list[0]) ? list[0].name : '本站';
+    view.appendChild(el('p', 'search-note', '「' + localName + '」是内置的本地搜索模式，固定在第一位，不可删除或隐藏，只可改名。搜索时关键词会先做 URL 编码再拼在搜索地址末尾；勾选「复制关键词」的引擎会先把关键词复制到剪贴板，适合不认 URL 参数的 AI 站点。'));
+  }
+
+  function engineRow(e, idx, total) {
+    var local = engineIsLocal(e);
+    var row = el('div', 'row engine-row' + (e.hidden ? ' is-hidden-engine' : ''));
+    row.dataset.kind = 'engine';
+    row.dataset.idx = String(idx);
+
+    if (local) {
+      var pin = el('span', 'handle');
+      pin.style.cursor = 'default';
+      pin.title = '内置的本地搜索模式，固定在第一位';
+      pin.appendChild(svg('lock'));
+      row.appendChild(pin);
+    } else {
+      row.appendChild(handleEl());
+    }
+
+    var mg = monogram(e.name, local ? 'https://xhxh.vip/' : e.value);
+    var tile = el('span', 'tile');
+    tile.dataset.t = String(mg.tone);
+    tile.textContent = mg.ch;
+    tile.setAttribute('aria-hidden', 'true');
+    row.appendChild(tile);
+
+    var main = el('div', 'row-main');
+    var line = el('div', 'row-title-line');
+    line.appendChild(el('span', 'row-title', e.name));
+    if (local) line.appendChild(el('span', 'tag tag-accent', '内置'));
+    if (e.hidden) line.appendChild(el('span', 'tag tag-warn', '已隐藏'));
+    if (e.copy) line.appendChild(el('span', 'tag tag-muted', '复制关键词'));
+    main.appendChild(line);
+    main.appendChild(el('div', 'row-url', local ? 'local · 在本站书签里实时筛选，不跳转外站' : e.value));
+    row.appendChild(main);
+
+    // 显示 / 隐藏开关
+    var sw = el('label', 'switch');
+    sw.title = local ? '内置的本地搜索模式不可隐藏' : (e.hidden ? '点击显示' : '点击隐藏');
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !e.hidden;
+    cb.disabled = local;
+    cb.setAttribute('aria-label', (e.hidden ? '显示' : '隐藏') + '「' + e.name + '」');
+    cb.addEventListener('change', function () { setEngineHidden(idx, !cb.checked); });
+    sw.appendChild(cb);
+    sw.appendChild(el('span', 'switch-track'));
+    row.appendChild(sw);
+
+    var acts = el('div', 'row-acts');
+    acts.appendChild(actBtn('edit', '编辑', 'edit'));
+    if (!local) {
+      var up = actBtn('up', '上移', 'arrowUp');
+      if (idx <= 1) up.disabled = true;
+      acts.appendChild(up);
+      var down = actBtn('down', '下移', 'arrowDown');
+      if (idx >= total - 1) down.disabled = true;
+      acts.appendChild(down);
+      acts.appendChild(actBtn('delete', '删除', 'trash', 'is-danger'));
+    }
+    row.appendChild(acts);
+    return row;
+  }
+
+  function setEngineHidden(idx, hidden) {
+    var e = state.engines[idx];
+    if (!e || engineIsLocal(e) || !!e.hidden === !!hidden) return;
+    mutateEngines((hidden ? '隐藏' : '显示') + '搜索引擎「' + e.name + '」', function () {
+      if (hidden) e.hidden = true; else delete e.hidden;
+    });
+    toast(hidden ? '已隐藏「' + e.name + '」，发布后前台不再显示' : '已显示「' + e.name + '」', 'ok');
+  }
+
+  function showAllEngines() {
+    var n = 0;
+    state.engines.forEach(function (e) { if (e.hidden) n++; });
+    if (!n) return;
+    mutateEngines('显示全部搜索引擎', function () {
+      state.engines.forEach(function (e) { delete e.hidden; });
+    });
+    toast('已显示全部搜索引擎', 'ok');
+  }
+
+  function moveEngine(idx, delta) {
+    var arr = state.engines;
+    var to = idx + delta;
+    if (idx < 1 || to < 1 || to >= arr.length) return;
+    mutateEngines('调整搜索引擎顺序', function () {
+      var item = arr.splice(idx, 1)[0];
+      arr.splice(to, 0, item);
+    });
+  }
+
+  function openEngineModal(mode, engine, idx) {
+    var editing = mode === 'edit' && !!engine;
+    var local = editing && engineIsLocal(engine);
+
+    var nameIn = el('input', 'input');
+    nameIn.type = 'text'; nameIn.id = 'engineName'; nameIn.maxLength = 24; nameIn.autofocus = true;
+    nameIn.placeholder = '例如：百度'; nameIn.value = editing ? engine.name : '';
+
+    var urlIn = el('input', 'input');
+    urlIn.type = 'text'; urlIn.id = 'engineUrl'; urlIn.spellcheck = false; urlIn.autocapitalize = 'off'; urlIn.autocomplete = 'off';
+    urlIn.placeholder = 'https://www.baidu.com/s?wd=';
+    urlIn.value = editing && !local ? engine.value : '';
+    if (local) { urlIn.disabled = true; urlIn.placeholder = 'local（内置本地搜索，不可修改）'; }
+
+    var copy = document.createElement('input');
+    copy.type = 'checkbox'; copy.id = 'engineCopy';
+    copy.checked = editing ? !!engine.copy : false;
+    if (local) copy.disabled = true;
+    var copyLab = el('label', 'check');
+    copyLab.appendChild(copy);
+    copyLab.appendChild(el('span', '', '打开前先把关键词复制到剪贴板（适用于 DeepSeek、豆包、ChatGPT 这类不认 URL 参数的站点）'));
+
+    var err = el('p', 'field-err'); err.hidden = true;
+    var preview = el('div', 'engine-preview'); preview.hidden = true;
+
+    var f1 = el('div', 'field');
+    var l1 = el('label', '', '显示名称'); l1.htmlFor = 'engineName';
+    f1.appendChild(l1); f1.appendChild(nameIn);
+
+    var f2 = el('div', 'field');
+    var l2 = el('label', '', '搜索地址'); l2.htmlFor = 'engineUrl';
+    f2.appendChild(l2); f2.appendChild(urlIn);
+    f2.appendChild(el('p', 'hint', local
+      ? '「本站」是内置的本地搜索模式，固定在第一位，不可删除或隐藏，只可修改显示名称。'
+      : '关键词会先做 URL 编码，再直接拼在地址末尾。例如填 https://www.baidu.com/s?wd= ，搜索「书签」会打开下面预览里的地址。'));
+    f2.appendChild(preview);
+
+    function refreshPreview() {
+      if (local) { preview.hidden = true; return; }
+      var v = urlIn.value.trim();
+      if (!v || /\s/.test(v)) { preview.hidden = true; return; }
+      preview.hidden = false;
+      preview.innerHTML = '';
+      preview.appendChild(el('div', '', '搜索「书签」时的实际地址：'));
+      preview.appendChild(el('div', 'ep-url', v + encodeURIComponent('书签')));
+    }
+    urlIn.addEventListener('input', refreshPreview);
+
+    function submit() {
+      err.hidden = true;
+      var name = nameIn.value.trim();
+      var value = local ? 'local' : urlIn.value.trim();
+      var isCopy = local ? false : copy.checked;
+      if (!name) { err.textContent = '请输入显示名称'; err.hidden = false; nameIn.focus(); return; }
+      if (name.length > 24) { err.textContent = '名称太长了，请控制在 24 个字以内。'; err.hidden = false; nameIn.focus(); return; }
+      if (!local) {
+        if (!value) { err.textContent = '请输入搜索地址'; err.hidden = false; urlIn.focus(); return; }
+        if (/\s/.test(value)) { err.textContent = '搜索地址中不能包含空格'; err.hidden = false; urlIn.focus(); return; }
+        if (value.toLowerCase() === 'local') {
+          err.textContent = '「local」是内置本地搜索的保留值，请填写以 http:// 或 https:// 开头的搜索地址。';
+          err.hidden = false; urlIn.focus(); return;
+        }
+        if (!/^https?:\/\/[^\/\s]+/i.test(value)) {
+          err.textContent = '搜索地址需要以 http:// 或 https:// 开头';
+          err.hidden = false; urlIn.focus(); return;
+        }
+      }
+      var dup = false;
+      state.engines.forEach(function (e, i) {
+        if (editing && i === idx) return;
+        if (e.name === name) dup = true;
+      });
+      if (dup) {
+        err.textContent = '已经有一个叫「' + name + '」的搜索引擎了，换个名称吧。';
+        err.hidden = false; nameIn.focus(); return;
+      }
+      closeModal();
+      if (editing) {
+        var old = state.engines[idx];
+        if (!old) return;
+        if (old.name === name && old.value === value && !!old.copy === isCopy) return;
+        mutateEngines('编辑搜索引擎「' + name + '」', function () {
+          var o = { name: name, value: value };
+          if (isCopy) o.copy = true;
+          if (old.hidden && !local) o.hidden = true;
+          state.engines[idx] = o;
+        });
+      } else {
+        var o2 = { name: name, value: value };
+        if (isCopy) o2.copy = true;
+        mutateEngines('新增搜索引擎「' + name + '」', function () { state.engines.push(o2); });
+        toast('已新增搜索引擎「' + name + '」，发布后前台生效', 'ok');
+      }
+    }
+
+    openModal({
+      title: editing ? '编辑搜索引擎' : '新增搜索引擎',
+      desc: editing ? '修改后会先保存在本地编辑区，发布后才更新线上。' : '将添加到首页搜索框下方那一排引擎里（排在最后，可再拖动排序）。',
+      build: function (body) {
+        body.appendChild(f1);
+        body.appendChild(f2);
+        body.appendChild(copyLab);
+        body.appendChild(err);
+      },
+      buttons: [
+        { label: '取消', cls: 'btn-ghost', onClick: closeModal },
+        { label: editing ? '保存修改' : '添加搜索引擎', cls: 'btn-primary', icon: 'check', submit: true, onClick: submit }
+      ]
+    });
+    refreshPreview();
+  }
+
+  function confirmDeleteEngine(engine, idx) {
+    if (!engine || engineIsLocal(engine)) return;
+    var msg = el('p', 'confirm-msg');
+    msg.appendChild(document.createTextNode('确定删除搜索引擎「'));
+    msg.appendChild(el('b', '', engine.name));
+    msg.appendChild(document.createTextNode('」吗？删除后可通过「撤销」恢复，发布前不影响线上站点。'));
+    openModal({
+      title: '删除搜索引擎',
+      small: true,
+      build: function (body) { body.appendChild(msg); },
+      buttons: [
+        { label: '取消', cls: 'btn-ghost', onClick: closeModal },
+        {
+          label: '删除', cls: 'btn-danger', icon: 'trash', submit: true,
+          onClick: function () {
+            closeModal();
+            mutateEngines('删除搜索引擎「' + engine.name + '」', function () { state.engines.splice(idx, 1); });
+            toast('已删除搜索引擎「' + engine.name + '」', 'ok');
+          }
+        }
+      ]
+    });
+  }
+
   /* ---------- 搜索视图 ---------- */
   function renderSearchView(view) {
     var q = state.query.trim();
@@ -1155,6 +1573,7 @@
   }
 
   function openFolder(folder, highlightLink) {
+    state.section = 'bookmarks';
     state.path = pathToNode(folder);
     state.query = '';
     dom.globalSearch.value = '';
@@ -1179,6 +1598,17 @@
     } else if (main && main.scrollIntoView) {
       window.scrollTo(0, 0);
     }
+  }
+
+  function openEngines() {
+    state.section = 'engines';
+    state.query = '';
+    dom.globalSearch.value = '';
+    state.selected = new Set();
+    state.highlight = null;
+    closeSidebar();
+    render();
+    window.scrollTo(0, 0);
   }
 
   function setQuery(q) {
@@ -1770,18 +2200,130 @@
   /* ==========================================================================
      弹窗 · 发布
      ========================================================================== */
+  /* 发布：用 Git Data API 把本次改动的文件合并成「一个提交」推到分支。
+     流程：校验远端文件 sha 没变 → 取分支最新 commit 与 tree → 上传改动文件的 blob →
+           建新 tree → 建新 commit → 非强制更新分支引用（远端若被别人推进会失败，不会覆盖）。 */
+  function publishChanges(message) {
+    var cfg = state.cfg;
+    var dataJson = JSON.stringify(state.data);
+    var enginesJson = serializeEngines(state.engines);
+    var files = [];
+    if (dataJson !== state.baseDataJson) files.push({ path: cfg.path, content: dataJson, baseSha: state.sha, kind: 'data' });
+    if (enginesJson !== state.baseEnginesJson) files.push({ path: cfg.enginesPath, content: enginesJson, baseSha: state.enginesSha, kind: 'engines' });
+    if (!files.length) return Promise.resolve(null);
+
+    var refQuery = '?ref=' + encodeURIComponent(cfg.branch);
+    function conflict(msg) {
+      var e = new Error(msg + '（409 冲突）');
+      e.status = 409;
+      return e;
+    }
+
+    // 1) 校验远端文件相对编辑起点没有被改过
+    return Promise.all(files.map(function (f) {
+      return api(contentsUrl(f.path) + refQuery).then(function (meta) {
+        var sha = meta && meta.sha;
+        if (!f.baseSha) throw conflict('远端已经存在 ' + f.path + '，而本地是在它不存在时开始编辑的');
+        if (sha !== f.baseSha) throw conflict('远端文件 ' + f.path + ' 在你编辑期间被更新了');
+      }, function (err) {
+        if (err && err.status === 404 && !f.baseSha) return; // 远端仍不存在，可以新建
+        throw err;
+      });
+    })).then(function () {
+      // 2) 分支最新 commit 与 tree
+      return api(repoPath() + '/git/ref/heads/' + encodeURIComponent(cfg.branch));
+    }).then(function (refData) {
+      var commitSha = refData && refData.object && refData.object.sha;
+      if (!commitSha) throw new Error('没有取到分支最新提交，请稍后重试。');
+      return api(repoPath() + '/git/commits/' + commitSha).then(function (commit) {
+        if (!commit || !commit.tree || !commit.tree.sha) throw new Error('没有取到分支的目录树信息，请稍后重试。');
+        return { commitSha: commitSha, treeSha: commit.tree.sha };
+      });
+    }).then(function (base) {
+      // 3) 上传每个改动文件的 blob
+      return files.reduce(function (chain, f) {
+        return chain.then(function () {
+          return api(repoPath() + '/git/blobs', {
+            method: 'POST',
+            body: { content: encodeB64(f.content), encoding: 'base64' }
+          }).then(function (blob) {
+            if (!blob || !blob.sha) throw new Error('上传 ' + f.path + ' 失败。');
+            f.newSha = blob.sha;
+          });
+        });
+      }, Promise.resolve()).then(function () { return base; });
+    }).then(function (base) {
+      // 4) 新 tree（基于原 tree，只替换本次改动的文件）
+      return api(repoPath() + '/git/trees', {
+        method: 'POST',
+        body: {
+          base_tree: base.treeSha,
+          tree: files.map(function (f) {
+            return { path: f.path, mode: '100644', type: 'blob', sha: f.newSha };
+          })
+        }
+      }).then(function (tree) {
+        if (!tree || !tree.sha) throw new Error('创建目录树失败。');
+        return { base: base, treeSha: tree.sha };
+      });
+    }).then(function (ctx) {
+      // 5) 新 commit
+      return api(repoPath() + '/git/commits', {
+        method: 'POST',
+        body: { message: message, tree: ctx.treeSha, parents: [ctx.base.commitSha] }
+      }).then(function (commit) {
+        if (!commit || !commit.sha) throw new Error('创建提交失败。');
+        return commit.sha;
+      });
+    }).then(function (newCommitSha) {
+      // 6) 非强制更新分支引用；不是快进说明期间又有人推了提交
+      return api(repoPath() + '/git/refs/heads/' + encodeURIComponent(cfg.branch), {
+        method: 'PATCH',
+        body: { sha: newCommitSha, force: false }
+      }).then(function () {
+        return newCommitSha;
+      }, function (err) {
+        if (err && (err.status === 422 || err.status === 409)) throw conflict('远端分支刚刚有了新的提交');
+        throw err;
+      });
+    }).then(function (newCommitSha) {
+      // 7) 更新本地基准（只有全部成功才更新）
+      files.forEach(function (f) {
+        if (f.kind === 'data') { state.sha = f.newSha; state.baseDataJson = f.content; }
+        else { state.enginesSha = f.newSha; state.baseEnginesJson = f.content; }
+      });
+      refreshDirty();
+      removeDraft();
+      state.draftInfo = null;
+      hideDraftBar();
+      return { sha: newCommitSha, url: 'https://github.com/' + cfg.owner + '/' + cfg.repo + '/commit/' + newCommitSha };
+    });
+  }
+
   function openPublishModal() {
     if (!state.dirty) return;
+    var dataChanged = JSON.stringify(state.data) !== state.baseDataJson;
+    var enginesChanged = serializeEngines(state.engines) !== state.baseEnginesJson;
+    var hiddenCount = 0;
+    state.engines.forEach(function (e) { if (e.hidden) hiddenCount++; });
+
     var msgIn = el('input', 'input');
     msgIn.type = 'text'; msgIn.id = 'commitMsg'; msgIn.maxLength = 120; msgIn.autofocus = true;
-    msgIn.value = '更新书签数据（' + fmtDateTime(new Date()) + '）';
+    var defaultWhat = dataChanged && enginesChanged ? '书签数据与搜索引擎配置' : enginesChanged ? '搜索引擎配置' : '书签数据';
+    msgIn.value = '更新' + defaultWhat + '（' + fmtDateTime(new Date()) + '）';
     var field = el('div', 'field');
     var lb = el('label', '', '提交说明（commit message）'); lb.htmlFor = 'commitMsg';
     field.appendChild(lb); field.appendChild(msgIn);
 
     var info = el('div', 'alert alert-ok');
-    info.textContent = '将提交到 ' + state.cfg.owner + '/' + state.cfg.repo + ' 的 ' + state.cfg.branch + ' 分支：' + state.cfg.path +
-      '（共 ' + fmt(countLinks(rootFolder())) + ' 个书签 · ' + fmt(countSubFolders(rootFolder()) + 1) + ' 个分类）。发布后 GitHub Pages 会自动重新部署，通常 1–2 分钟生效。';
+    info.appendChild(el('div', '', '将提交到 ' + state.cfg.owner + '/' + state.cfg.repo + ' 的 ' + state.cfg.branch + ' 分支（本次改动合并为 1 个提交）：'));
+    if (dataChanged) {
+      info.appendChild(el('div', '', '· ' + state.cfg.path + '（共 ' + fmt(countLinks(rootFolder())) + ' 个书签 · ' + fmt(countSubFolders(rootFolder()) + 1) + ' 个分类）'));
+    }
+    if (enginesChanged) {
+      info.appendChild(el('div', '', '· ' + state.cfg.enginesPath + '（共 ' + fmt(state.engines.length) + ' 个搜索引擎' + (hiddenCount ? '，其中 ' + hiddenCount + ' 个隐藏' : '') + '）'));
+    }
+    info.appendChild(el('div', '', '发布后 GitHub Pages 会自动重新部署，通常 1–2 分钟生效。'));
     var errBox = el('div', 'alert alert-err'); errBox.hidden = true;
 
     openModal({
@@ -1795,19 +2337,11 @@
           onClick: function (btn) {
             errBox.hidden = true;
             var msg = msgIn.value.trim() || '更新书签数据';
-            var json = JSON.stringify(state.data);
-            var payload = { message: msg, content: encodeB64(json), branch: state.cfg.branch };
-            if (state.sha) payload.sha = state.sha;
             dom.modal.dataset.busy = '1';
             setBusy(btn, true, '正在发布…');
-            api(contentsPath(), { method: 'PUT', body: payload }).then(function (res) {
+            publishChanges(msg).then(function (res) {
               dom.modal.dataset.busy = '0';
-              state.sha = (res && res.content && res.content.sha) || state.sha;
-              state.baseJson = json;
-              state.dirty = false;
-              removeDraft();
-              state.draftInfo = null;
-              hideDraftBar();
+              if (!res) { closeModal(); render(); return; }
               render();
               showPublishSuccess(res);
             }).catch(function (err) {
@@ -1815,7 +2349,7 @@
               setBusy(btn, false);
               errBox.hidden = false;
               errBox.textContent = '发布失败：' + err.message +
-                (err.status === 409 ? ' 你的改动还在本地编辑区，建议先到「设置 → 导出 JSON」备份，再刷新页面重新加载最新数据后合并。' : '');
+                (err.status === 409 ? ' 你的改动还在本地编辑区，建议先到「设置 → 导出书签 JSON」备份，再刷新页面重新加载最新数据后合并。' : '');
             });
           }
         }
@@ -1824,7 +2358,7 @@
   }
 
   function showPublishSuccess(res) {
-    var commitUrl = res && res.commit && res.commit.html_url;
+    var commitUrl = res && res.url;
     var m = dom.modal;
     m.dataset.busy = '0';
     m.innerHTML = '';
@@ -1922,7 +2456,8 @@
       onConfirm: function () {
         var titles = pathTitles();
         mutate('恢复到已发布版本', function () {
-          state.data = parseData(state.baseJson);
+          state.data = parseData(state.baseDataJson);
+          state.engines = parseEngines(state.baseEnginesJson);
           state.path = locate(titles);
           state.expanded = new Set(state.path);
         });
@@ -1949,7 +2484,9 @@
           return box;
         }
         b1.appendChild(kv('当前账号', state.user && state.user.login ? state.user.login : '—'));
-        b1.appendChild(kv('仓库 · 分支 · 文件', state.cfg.owner + '/' + state.cfg.repo + ' · ' + state.cfg.branch + ' · ' + state.cfg.path, true));
+        b1.appendChild(kv('仓库 · 分支', state.cfg.owner + '/' + state.cfg.repo + ' · ' + state.cfg.branch, true));
+        b1.appendChild(kv('书签数据文件', state.cfg.path, true));
+        b1.appendChild(kv('搜索引擎配置文件', state.cfg.enginesPath, true));
         var tk = state.token || '';
         b1.appendChild(kv('访问令牌', tk.length > 14 ? tk.slice(0, 8) + '••••••' + tk.slice(-4) : '••••••', true));
         var acts = el('div', 'set-actions');
@@ -2015,10 +2552,10 @@
         });
         var acts3 = el('div', 'set-actions');
         var exBtn = el('button', 'btn btn-sm'); exBtn.type = 'button';
-        exBtn.appendChild(svg('download')); exBtn.appendChild(el('span', '', '导出 JSON'));
+        exBtn.appendChild(svg('download')); exBtn.appendChild(el('span', '', '导出书签 JSON'));
         exBtn.addEventListener('click', exportJson);
         var imBtn = el('button', 'btn btn-sm'); imBtn.type = 'button';
-        imBtn.appendChild(svg('upload')); imBtn.appendChild(el('span', '', '导入 JSON'));
+        imBtn.appendChild(svg('upload')); imBtn.appendChild(el('span', '', '导入书签 JSON'));
         imBtn.addEventListener('click', function () { fileIn.click(); });
         var rsBtn = el('button', 'btn btn-sm btn-danger-ghost'); rsBtn.type = 'button';
         rsBtn.appendChild(svg('refresh')); rsBtn.appendChild(el('span', '', '恢复已发布版本'));
@@ -2026,7 +2563,7 @@
         acts3.appendChild(exBtn); acts3.appendChild(imBtn); acts3.appendChild(rsBtn);
         b3.appendChild(acts3);
         b3.appendChild(fileIn);
-        b3.appendChild(el('p', 'hint', '导出的文件格式与 json/pintree.json 完全一致；导入只会替换当前编辑区，点「发布」后才会生效。'));
+        b3.appendChild(el('p', 'hint', '这里导入导出的是书签数据（与 json/pintree.json 格式一致）；导入只会替换当前编辑区，点「发布」后才会生效。搜索引擎配置不在此处导入导出。'));
         body.appendChild(b3);
 
         /* 链接 */
@@ -2065,6 +2602,11 @@
     dom.cfgRepo = $('#cfgRepo');
     dom.cfgBranch = $('#cfgBranch');
     dom.cfgPath = $('#cfgPath');
+    dom.cfgEnginesPath = $('#cfgEnginesPath');
+    dom.enginesEntry = $('#enginesEntry');
+    dom.enginesEntryIco = $('#enginesEntryIco');
+    dom.enginesEntrySub = $('#enginesEntrySub');
+    dom.enginesEntryChev = $('#enginesEntryChev');
     dom.app = $('#app');
     dom.repoBadge = $('#repoBadge');
     dom.globalSearch = $('#globalSearch');
@@ -2100,6 +2642,8 @@
     dom.publishBtn.innerHTML = ICONS.upload + '<span>发布</span>';
     dom.newRootFolderBtn.innerHTML = ICONS.plus + '<span>新建</span>';
     dom.newRootFolderBtn.title = '在「书签栏」下新建分类';
+    dom.enginesEntryIco.appendChild(svg('compass'));
+    dom.enginesEntryChev.appendChild(svg('chev'));
   }
 
   function setLoginError(msg) {
@@ -2130,6 +2674,7 @@
     dom.cfgRepo.value = cfg.repo;
     dom.cfgBranch.value = cfg.branch;
     dom.cfgPath.value = cfg.path;
+    dom.cfgEnginesPath.value = cfg.enginesPath;
     dom.tokenInput.value = '';
     dom.tokenInput.type = 'password';
     dom.tokenEye.innerHTML = '';
@@ -2151,23 +2696,37 @@
       repo: dom.cfgRepo.value.trim() || DEFAULTS.repo,
       branch: dom.cfgBranch.value.trim() || DEFAULTS.branch,
       path: (dom.cfgPath.value.trim() || DEFAULTS.path).replace(/^\/+/, ''),
+      enginesPath: (dom.cfgEnginesPath.value.trim() || DEFAULTS.enginesPath).replace(/^\/+/, ''),
       remember: dom.rememberInput.checked
     };
     setLoginBusy(true);
-    loadRemote(cfg, token).then(function (text) {
-      var data = parseData(text);
+    loadRemote(cfg, token).then(function (payload) {
+      parseData(payload.dataText);
       saveAuth(cfg, token, cfg.remember);
       setLoginBusy(false);
-      startWithData(data);
+      startWithData(payload);
     }).catch(function (err) {
       setLoginBusy(false);
       setLoginError(err && err.message ? err.message : '连接失败，请检查网络后重试。');
     });
   }
 
-  function startWithData(data) {
+  function startWithData(payload) {
+    var data = parseData(payload.dataText);
+    var engines, enginesWarn = '';
+    try {
+      engines = parseEngines(payload.enginesText);
+    } catch (e) {
+      engines = defaultEngines();
+      enginesWarn = e.message;
+    }
     state.data = data;
-    state.baseJson = JSON.stringify(data);
+    state.engines = engines;
+    state.baseDataJson = JSON.stringify(data);
+    state.baseEnginesJson = serializeEngines(engines);
+    state.sha = payload.dataSha;
+    state.enginesSha = payload.enginesSha;
+    state.section = 'bookmarks';
     state.path = [data[0]];
     state.expanded = new Set([data[0]]);
     state.undo = [];
@@ -2176,7 +2735,7 @@
     state.query = '';
     state.sidebarFilter = '';
     state.highlight = null;
-    state.dirty = false;
+    refreshDirty();
     state.draftInfo = null;
     dom.globalSearch.value = '';
     dom.treeFilter.value = '';
@@ -2187,6 +2746,7 @@
     updateRepoBadge();
     checkDraft();
     render();
+    if (enginesWarn) toast('搜索引擎配置解析失败，已临时使用默认列表：' + enginesWarn, 'err');
   }
 
   function enterApp(cfg, token) {
@@ -2194,9 +2754,9 @@
     if (dom.bootText) dom.bootText.textContent = '正在读取书签数据…';
     hide(dom.loginView);
     hide(dom.app);
-    loadRemote(cfg, token).then(function (text) {
-      var data = parseData(text);
-      startWithData(data);
+    loadRemote(cfg, token).then(function (payload) {
+      parseData(payload.dataText);
+      startWithData(payload);
     }).catch(function (err) {
       if (err && (err.status === 401 || err.status === 403)) {
         try {
@@ -2220,9 +2780,19 @@
       }
       return;
     }
+    var act = actEl.getAttribute('data-act');
+    if (row.dataset.kind === 'engine') {
+      var eIdx = +row.dataset.idx;
+      var eng = state.engines[eIdx];
+      if (!eng) return;
+      if (act === 'edit') openEngineModal('edit', eng, eIdx);
+      else if (act === 'up') moveEngine(eIdx, -1);
+      else if (act === 'down') moveEngine(eIdx, 1);
+      else if (act === 'delete') confirmDeleteEngine(eng, eIdx);
+      return;
+    }
     var node = (currentFolder().children || [])[+row.dataset.idx];
     if (!node) return;
-    var act = actEl.getAttribute('data-act');
     if (node.type === 'folder') {
       if (act === 'open') openFolder(node);
       else if (act === 'rename') openFolderModal('rename', node);
@@ -2237,9 +2807,15 @@
   }
 
   function handleViewDblClick(e) {
-    if (e.target.closest && e.target.closest('button, input, a, .handle')) return;
-    var row = e.target.closest ? e.target.closest('.link-row[data-idx]') : null;
+    if (e.target.closest && e.target.closest('button, input, a, .handle, .switch')) return;
+    var row = e.target.closest ? e.target.closest('.row[data-idx]') : null;
     if (!row) return;
+    if (row.dataset.kind === 'engine') {
+      var idx = +row.dataset.idx;
+      if (state.engines[idx]) openEngineModal('edit', state.engines[idx], idx);
+      return;
+    }
+    if (!row.classList.contains('link-row')) return;
     var node = (currentFolder().children || [])[+row.dataset.idx];
     if (node && node.type === 'link') openLinkModal('edit', node);
   }
@@ -2272,6 +2848,8 @@
     if (row === drag.row) { drag.target = null; clearDropMarks(); return; }
     var rect = row.getBoundingClientRect();
     var after = e.clientY > rect.top + rect.height / 2;
+    /* 「本站」固定第一位：拖到它身上一律视为放到它后面 */
+    if (drag.kind === 'engine' && row.dataset.idx === '0') after = true;
     clearDropMarks();
     row.classList.add(after ? 'drop-after' : 'drop-before');
     drag.target = { idx: +row.dataset.idx, after: after };
@@ -2285,6 +2863,25 @@
     if (d.row) d.row.classList.remove('is-dragging');
     var tgt = d.target;
     if (!tgt || tgt.idx === d.idx) return;
+    if (d.kind === 'engine') {
+      var arr = state.engines;
+      var target = arr[tgt.idx];
+      var fromE = d.idx;
+      if (!target || fromE < 1) return;
+      var posE;
+      if (engineIsLocal(target)) posE = 1;
+      else {
+        posE = tgt.idx + (tgt.after ? 1 : 0);
+        if (fromE < tgt.idx) posE -= 1;
+        if (posE < 1) posE = 1;
+      }
+      if (posE === fromE) return;
+      mutateEngines('调整搜索引擎顺序', function () {
+        var item = arr.splice(fromE, 1)[0];
+        arr.splice(posE, 0, item);
+      });
+      return;
+    }
     var kids = currentFolder().children || [];
     var from = d.idx;
     var targetNode = kids[tgt.idx];
@@ -2335,6 +2932,7 @@
     dom.settingsBtn.addEventListener('click', openSettingsModal);
     dom.sideToggle.addEventListener('click', toggleSidebar);
     dom.sideBack.addEventListener('click', closeSidebar);
+    dom.enginesEntry.addEventListener('click', openEngines);
 
     // 侧栏
     dom.treeFilter.addEventListener('input', function () {
@@ -2344,10 +2942,11 @@
     });
     dom.newRootFolderBtn.addEventListener('click', function () {
       if (!state.data) return;
+      state.section = 'bookmarks';
       state.path = [rootFolder()];
       state.query = '';
       dom.globalSearch.value = '';
-      renderMain();
+      render();
       openFolderModal('create', null);
     });
 

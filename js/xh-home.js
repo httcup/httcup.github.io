@@ -860,6 +860,61 @@
     sync();
   }
 
+  /* ---------- 搜索引擎行（json/engines.json） ----------
+     首页 #engines 里写死了一份兜底按钮；这里读取后台（/admin/ → 搜索引擎）维护的配置覆盖它。
+     配置结构：[{ "name": "百度", "value": "https://www.baidu.com/s?wd=", "copy": true, "hidden": false }]
+     - value 为 "local" 表示本站本地筛选（内置，固定在第一位）
+     - copy 为 true 时，搜索前先把关键词复制到剪贴板（适配不认 URL 参数的 AI 站）
+     - hidden 为 true 的不渲染；读取或解析失败则保留 HTML 里写死的兜底 */
+  function loadEngines() {
+    return fetch('json/engines.json', { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (list) {
+      if (!Array.isArray(list)) return null;
+      var out = [];
+      list.forEach(function (it) {
+        if (!it || typeof it !== 'object' || it.hidden) return;
+        var name = String(it.name == null ? '' : it.name).trim();
+        var value = String(it.value == null ? '' : it.value).trim();
+        if (!name || !value) return;
+        if (value !== 'local' && !/^https?:\/\//i.test(value)) return;
+        out.push({ name: name, value: value, copy: !!it.copy });
+      });
+      if (!out.length) return null;
+      /* 「本站」固定在第一位；配置里漏了或被隐藏就补回来 */
+      var li = -1;
+      for (var i = 0; i < out.length; i++) {
+        if (out[i].value === 'local') { li = i; break; }
+      }
+      if (li < 0) out.unshift({ name: '本站', value: 'local', copy: false });
+      else if (li > 0) out.unshift(out.splice(li, 1)[0]);
+      return out;
+    }).catch(function () { return null; });
+  }
+
+  function applyEngines(list) {
+    var wrap = $('#engines');
+    if (!wrap || !list || !list.length) return;
+    wrap.innerHTML = '';
+    list.forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'engine';
+      b.setAttribute('data-value', it.value);
+      if (it.copy) b.setAttribute('data-copy-query', '1');
+      b.setAttribute('aria-pressed', 'false');
+      b.textContent = it.name;
+      wrap.appendChild(b);
+    });
+    var keep = state.engine, exists = false;
+    for (var i = 0; i < list.length; i++) if (list[i].value === keep) { exists = true; break; }
+    state.engine = exists ? keep : 'local';
+    state.engineEl = null;
+    bindEngines();
+    fitSearchWidth();
+  }
+
   /* 搜索框宽度对齐下方引擎行：引擎有几个、多长，搜索框就多长。
      引擎行是横向滚动容器，scrollWidth 就是内容自然宽度（含被裁掉的部分），
      所以以后增删引擎不用改这里。手机上保持满宽（CSS 断点里已处理）。 */
@@ -1038,6 +1093,8 @@
     });
 
     bindEngines();
+    // 读取后台维护的搜索引擎配置（失败则保留 HTML 里的兜底按钮）
+    loadEngines().then(function (list) { if (list) applyEngines(list); });
 
     // 前进/后退：只还原，不再写历史
     window.addEventListener('popstate', function () {

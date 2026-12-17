@@ -10,9 +10,9 @@
 	<title>书签后台 · 小胡小胡的书签收藏</title>
 	<link rel="icon" type="image/png" sizes="32x32" href="../assets/icon/icon-32.png">
 	<link rel="icon" type="image/png" sizes="16x16" href="../assets/icon/icon-16.png">
-	<link rel="stylesheet" href="admin.css?v=20261217a">
+	<link rel="stylesheet" href="admin.css?v=20261217b">
 	<!-- 放在 head 里同步执行：先定好主题避免闪烁，DOM 就绪后再初始化界面 -->
-	<script src="admin.js?v=20261217a"></script>
+	<script src="admin.js?v=20261217b"></script>
 </head>
 
 <body>
@@ -61,7 +61,8 @@
 						<div class="field"><label for="cfgOwner">仓库所有者</label><input id="cfgOwner" class="input" type="text" spellcheck="false" autocapitalize="off"></div>
 						<div class="field"><label for="cfgRepo">仓库名</label><input id="cfgRepo" class="input" type="text" spellcheck="false" autocapitalize="off"></div>
 						<div class="field"><label for="cfgBranch">分支</label><input id="cfgBranch" class="input" type="text" spellcheck="false" autocapitalize="off"></div>
-						<div class="field"><label for="cfgPath">数据文件路径</label><input id="cfgPath" class="input" type="text" spellcheck="false" autocapitalize="off"></div>
+						<div class="field"><label for="cfgPath">书签数据文件路径</label><input id="cfgPath" class="input" type="text" spellcheck="false" autocapitalize="off"></div>
+						<div class="field"><label for="cfgEnginesPath">搜索引擎配置文件路径</label><input id="cfgEnginesPath" class="input" type="text" spellcheck="false" autocapitalize="off"></div>
 					</div>
 				</div>
 			</details>
@@ -97,6 +98,14 @@
 
 		<div class="layout">
 			<aside class="sidebar" id="sidebar" aria-label="分类导航">
+				<button class="side-entry" id="enginesEntry" type="button" title="管理首页搜索框下方的搜索引擎">
+					<span class="side-entry-ico" id="enginesEntryIco" aria-hidden="true"></span>
+					<span class="side-entry-main">
+						<span class="side-entry-title">搜索引擎</span>
+						<span class="side-entry-sub" id="enginesEntrySub"></span>
+					</span>
+					<span class="side-entry-chev" id="enginesEntryChev" aria-hidden="true"></span>
+				</button>
 				<div class="side-head">
 					<span class="side-title">全部分类</span>
 					<button class="btn btn-sm" id="newRootFolderBtn" type="button"></button>

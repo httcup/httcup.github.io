@@ -1,0 +1,73 @@
+[
+  {
+    "name": "本站",
+    "value": "local"
+  },
+  {
+    "name": "DeepSeek",
+    "value": "https://chat.deepseek.com/?q=",
+    "copy": true
+  },
+  {
+    "name": "元宝",
+    "value": "https://so.qq.com/isearch?query="
+  },
+  {
+    "name": "豆包",
+    "value": "https://www.doubao.com/chat/?q=",
+    "copy": true
+  },
+  {
+    "name": "ChatGPT",
+    "value": "https://chatgpt.com/?q=",
+    "copy": true
+  },
+  {
+    "name": "谷歌",
+    "value": "https://www.google.com.hk/search?hl=zh-CN&q="
+  },
+  {
+    "name": "必应",
+    "value": "https://cn.bing.com/search?q="
+  },
+  {
+    "name": "秘塔",
+    "value": "https://metaso.cn/?q="
+  },
+  {
+    "name": "百度",
+    "value": "https://www.baidu.com/s?wd="
+  },
+  {
+    "name": "影视",
+    "value": "https://soupian.pro/search?key="
+  },
+  {
+    "name": "懂片帝",
+    "value": "https://dongpian1.com/session/new?prompt="
+  },
+  {
+    "name": "微博",
+    "value": "https://s.weibo.com/weibo/"
+  },
+  {
+    "name": "抖音",
+    "value": "https://www.douyin.com/search/"
+  },
+  {
+    "name": "B站",
+    "value": "https://search.bilibili.com/all?keyword="
+  },
+  {
+    "name": "小红书",
+    "value": "https://www.xiaohongshu.com/search_result?keyword="
+  },
+  {
+    "name": "下厨房",
+    "value": "https://www.xiachufang.com/search/?keyword="
+  },
+  {
+    "name": "香水时代",
+    "value": "https://www.nosetime.com/search.php?x=0&y=0&word="
+  }
+]

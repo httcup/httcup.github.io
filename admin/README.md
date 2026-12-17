@@ -1,8 +1,8 @@
 # 书签后台（admin）
 
 `https://xhxh.vip/admin/` —— 给「小胡小胡的书签收藏」用的纯静态管理后台。
-不需要服务器：浏览器用 GitHub 令牌通过 Contents API 读写仓库里的 `json/pintree.json`，
-点「发布」提交到 `gh-pages` 分支，GitHub Pages 自动重新部署。
+不需要服务器：浏览器用 GitHub 令牌通过 GitHub API 读取仓库里的 `json/pintree.json`（书签数据）和 `json/engines.json`（搜索引擎配置），
+点「发布」后用 Git Data API 把改动合并成 **一个提交** 推到 `gh-pages` 分支，GitHub Pages 自动重新部署。
 
 ## 使用
 
@@ -22,7 +22,8 @@
 - **撤销 / 重做**：最多 40 步（⌘Z / ⇧⌘Z），「设置 → 恢复已发布版本」可整体放弃未发布改动。
 - **本地草稿**：未发布的改动会自动存一份在 localStorage，刷新或误关页面后提示恢复。
 - **导入 / 导出**：导出的 JSON 与 `json/pintree.json` 格式完全一致；导入只替换编辑区，发布后才生效。
-- **发布**：提交时带上远端文件的 `sha` 做乐观锁，若远端已被别处更新会提示 409 冲突而不会覆盖；提交后约 1–2 分钟 Pages 生效。
+- **搜索引擎**（侧栏顶部「搜索引擎」入口）：管理首页搜索框下方那一排引擎——新增、修改（名称 / 搜索地址 / 是否复制关键词）、拖拽或上下箭头排序、开关控制显示 / 隐藏、删除；「本站」是内置本地搜索模式，固定在第一位，不可删除 / 隐藏，只可改名。改动与书签数据一起发布，只产生一个提交。
+- **发布**：发布前先校验远端文件 `sha` 没有变化，再用 Git Data API 生成新 tree / commit 并以非强制方式更新分支；若远端已被别处更新会提示 409 冲突而不会覆盖；提交后约 1–2 分钟 Pages 生效。
 
 ## 文件
 
@@ -35,6 +36,8 @@
 修改 `admin.js` / `admin.css` 后记得把 `index.html` 里的 `?v=` 版本号改一下（GitHub Pages 静态资源缓存 4 小时）。
 
 ## 数据格式
+
+### `json/pintree.json`（书签数据）
 
 ```json
 [
@@ -52,6 +55,23 @@
 - 顶层是只含一个根分类的数组；`folder` 有 `children`，`link` 有 `url`。
 - `lock` 是密码的 base64（`btoa(密码)`），只是前台访问时的简单校验，**不是真正的加密**，数据内容仍是明文。
 - 发布时输出紧凑单行 JSON（`JSON.stringify`），与原文件一致。
+
+### `json/engines.json`（搜索引擎配置）
+
+```json
+[
+  { "name": "本站", "value": "local" },
+  { "name": "DeepSeek", "value": "https://chat.deepseek.com/?q=", "copy": true },
+  { "name": "百度", "value": "https://www.baidu.com/s?wd=" },
+  { "name": "某引擎", "value": "https://example.com/search?q=", "hidden": true }
+]
+```
+
+- 数组顺序即前台显示顺序；`value` 为 `"local"` 的「本站」是内置本地搜索模式（固定在第一位，前台会自动保证它存在且排第一）。
+- `copy: true`：提交搜索时先把关键词复制到剪贴板，再打开搜索地址（适合不认 URL 参数的 AI 站点）。
+- `hidden: true`：前台不渲染该引擎；后台仍会显示（带「已隐藏」标记），可随时打开。
+- 搜索地址：关键词会做 URL 编码后直接拼在 `value` 末尾；前台 `index.html` 里写死的 17 个按钮是读取失败时的兜底。
+- 发布时输出 2 空格缩进的 JSON（末尾带换行），方便在 GitHub 上看 diff。
 
 ## 本地调试
 
