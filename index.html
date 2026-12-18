@@ -120,7 +120,7 @@
 	     每次改动 css/js 都要把下面 5 处的 v 一起改（当前 20261217a）。 -->
 	<link rel="stylesheet" href="css/fab.css?v=20261217a">
 	<link rel="stylesheet" href="css/xh-home.css?v=20261217a">
-	<link rel="stylesheet" href="css/xh-clock.css?v=20261218a">
+	<link rel="stylesheet" href="css/xh-clock.css?v=20261218b">
 </head>
 
 <body>
@@ -214,12 +214,11 @@
 						<h1 id="pageTitle">书签栏</h1>
 						<p class="page-sub" id="pageSub"></p>
 					</div>
-					<!-- 时间 / 日期 / 天气：风格参考 kindletime，天气走 Open-Meteo -->
+					<!-- 时间 / 日期 / 天气：风格参考 kindletime，天气走 Open-Meteo，城市可点选/自动定位 -->
 					<div class="xh-clock" id="xhClock" aria-label="时间、日期与天气">
 						<div class="xc-main">
 							<div class="xc-time">
 								<div class="xc-hm" id="xcHm">--:--</div>
-								<div class="xc-time-sub" id="xcTimeSub"></div>
 							</div>
 							<div class="xc-date">
 								<div class="xc-date-top"><span class="xc-ym" id="xcYm"></span><span class="xc-day" id="xcDay"></span></div>
@@ -229,13 +228,16 @@
 							<div class="xc-weather">
 								<div class="xc-w-now"><span class="xc-w-icon" id="xcWIcon"></span><span class="xc-temp" id="xcTemp">--°</span></div>
 								<div class="xc-w-desc" id="xcWDesc">获取天气中…</div>
-								<div class="xc-w-city" id="xcCity"></div>
+								<button type="button" class="xc-w-city" id="xcCity" aria-haspopup="dialog" aria-expanded="false" title="点击切换城市"></button>
 							</div>
 							<div class="xc-hours" id="xcHours" aria-label="未来逐小时天气"></div>
 						</div>
 						<div class="xc-foot">
-							<span id="xcRange">今天 --℃　明天 --℃</span>
-							<span class="xc-sun" id="xcSun"></span>
+							<div class="xc-days" id="xcDays" aria-label="今明后天气"></div>
+							<div class="xc-meta">
+								<span id="xcWeekNum"></span>
+								<span class="xc-sun" id="xcSun"></span>
+							</div>
 						</div>
 					</div>
 					<div class="view-switch" role="group" aria-label="布局切换">
@@ -280,7 +282,7 @@
 	<script src="js/xh-home.js?v=20261217a"></script>
 	<script src="js/fab.js?v=20261217a"></script>
 	<script src="js/calendar.js?v=20261218a"></script>
-	<script src="js/xh-clock.js?v=20261218a"></script>
+	<script src="js/xh-clock.js?v=20261218b"></script>
 </body>
 
 </html>
