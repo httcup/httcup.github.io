@@ -31,7 +31,7 @@
     if (!box) return;
 
     var el = {
-        hm: $('xcHm'),
+        hm: $('xcHm'), sec: $('xcSec'),
         ym: $('xcYm'), day: $('xcDay'), week: $('xcWeek'), lunar: $('xcLunar'),
         icon: $('xcWIcon'), temp: $('xcTemp'), desc: $('xcWDesc'), city: $('xcCity'),
         hours: $('xcHours'), days: $('xcDays'), weekNum: $('xcWeekNum'), sun: $('xcSun')
@@ -87,11 +87,15 @@
         return Math.ceil((((t - yearStart) / 86400000) + 1) / 7);
     }
 
-    var lastHM = '', lastDate = '';
+    var lastHM = '', lastDate = '', lastSec = '';
     function tick() {
         var now = new Date();
         var hm = pad(now.getHours()) + ':' + pad(now.getMinutes());
         if (hm !== lastHM) { el.hm.textContent = hm; lastHM = hm; }
+        if (el.sec) {
+            var ss = pad(now.getSeconds());
+            if (ss !== lastSec) { el.sec.textContent = ss; lastSec = ss; }
+        }
 
         var dateKey = now.getFullYear() + '-' + now.getMonth() + '-' + now.getDate();
         if (dateKey === lastDate) return;
@@ -106,7 +110,10 @@
         if (el.weekNum) el.weekNum.textContent = '第' + isoWeek(now) + '周';
     }
     tick();
-    setInterval(tick, 1000);
+    // 对齐整秒跳变，避免秒数显示滞后
+    (function loop() {
+        setTimeout(function () { tick(); loop(); }, 1000 - new Date().getMilliseconds());
+    })();
 
     /* ---------------- 城市管理 ---------------- */
     var loc = null;
