@@ -18,7 +18,7 @@
     max-width: 100%;
     min-width: 0;
     align-self: center;
-    margin-left: auto;
+    margin-left: 0;
     box-sizing: border-box;
     background: var(--xh-bg);
     color: var(--xh-text);
@@ -33,10 +33,10 @@
 
 .xh-clock *, .xh-clock *::before, .xh-clock *::after { box-sizing: border-box; }
 
-/* 标题、卡片、视图切换垂直居中成排；卡片靠右，view-switch 紧跟其后 */
+/* 标题、卡片、视图切换垂直居中成排；卡片紧跟标题靠左，view-switch 留在最右 */
 .page-head:has(.xh-clock) > div:first-child,
 .page-head:has(.xh-clock) .view-switch { align-self: center; }
-.page-head:has(.xh-clock) .view-switch { margin-left: 0; }
+.page-head:has(.xh-clock) .view-switch { margin-left: auto; }
 
 /* ---------- 主行：时钟 | 日期 | 天气现况 | 逐小时 ---------- */
 .xc-main {
