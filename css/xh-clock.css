@@ -6,12 +6,6 @@
    宽度按内容定宽，不拉伸留大空白；靠右与视图切换成组对齐。
    ============================================================ */
 
-@font-face {
-    font-family: "xh-digfont";
-    src: url("./solari-departures.ttf") format("truetype");
-    font-display: swap;
-}
-
 /* 日期强调色：取自参考图砖红（大号日号 + 农历月日） */
 .xh-clock { --xc-accent-text: #952f22; }
 html.dark .xh-clock { --xc-accent-text: #e07463; }
@@ -60,10 +54,11 @@ html.dark .xh-clock { --xc-accent-text: #e07463; }
     justify-content: center;
 }
 .xc-hm {
-    font-family: "xh-digfont", var(--xh-font-mono), monospace;
+    font-family: var(--xh-font);
     font-size: 34px;
+    font-weight: 700;
     line-height: 1;
-    letter-spacing: 0;
+    letter-spacing: -.01em;
     white-space: nowrap;
 }
 .xc-sec {
