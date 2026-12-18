@@ -49,14 +49,14 @@
 
 /* 1) LCD 时钟 */
 .xc-time {
-    flex: 0 0 136px;
+    flex: 0 0 120px;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 .xc-hm {
     font-family: "xh-digfont", var(--xh-font-mono), monospace;
-    font-size: 40px;
+    font-size: 34px;
     line-height: 1;
     letter-spacing: -1px;
     white-space: nowrap;
@@ -243,16 +243,16 @@ button.xc-w-city svg { width: 9px; height: 9px; flex: 0 0 9px; opacity: .8; }
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 1240px) {
-    .xc-time { flex-basis: 124px; }
-    .xc-hm { font-size: 38px; }
+    .xc-time { flex-basis: 112px; }
+    .xc-hm { font-size: 31px; }
     .xc-date { flex-basis: 170px; padding-left: 10px; padding-right: 10px; }
     .xc-weather { flex-basis: 118px; padding-left: 9px; padding-right: 9px; }
     .xc-hour { flex-basis: 54px; }
     .xc-days { gap: 8px; }
 }
 @media (max-width: 1080px) {
-    .xc-time { flex-basis: 110px; }
-    .xc-hm { font-size: 32px; }
+    .xc-time { flex-basis: 102px; }
+    .xc-hm { font-size: 29px; }
     .xc-date { flex-basis: 158px; }
     .xc-day { font-size: 24px; }
     .xc-weather { flex-basis: 108px; }
@@ -262,8 +262,8 @@ button.xc-w-city svg { width: 9px; height: 9px; flex: 0 0 9px; opacity: .8; }
 }
 @media (max-width: 900px) {
     .xc-main { height: 62px; }
-    .xc-time { flex-basis: 96px; }
-    .xc-hm { font-size: 28px; }
+    .xc-time { flex-basis: 90px; }
+    .xc-hm { font-size: 26px; }
     .xc-date { flex-basis: 146px; }
     .xc-weather { flex-basis: 104px; }
     .xc-w-icon { width: 23px; height: 23px; flex-basis: 23px; }
@@ -277,7 +277,7 @@ button.xc-w-city svg { width: 9px; height: 9px; flex: 0 0 9px; opacity: .8; }
     /* 小屏独占一行，与内容区左右边缘对齐 */
     .page-head { flex-wrap: wrap; }
     .xh-clock { flex: 1 1 100%; order: 3; margin: 10px 0 0; }
-    .xc-time { flex-basis: 108px; }
+    .xc-time { flex-basis: 100px; }
     .xc-date { flex-basis: 152px; }
     .xc-weather { flex-basis: 112px; }
     .xc-lunar { display: block; }
@@ -285,7 +285,7 @@ button.xc-w-city svg { width: 9px; height: 9px; flex: 0 0 9px; opacity: .8; }
     .xc-main { height: 70px; }
 }
 @media (max-width: 460px) {
-    .xc-time { flex-basis: 90px; }
+    .xc-time { flex-basis: 84px; }
     .xc-date { flex-basis: 130px; }
     .xc-weather { flex-basis: 98px; }
     .xc-days { gap: 6px; }
