@@ -8,9 +8,13 @@
 
 @font-face {
     font-family: "xh-digfont";
-    src: url("./neat-lcd.ttf") format("truetype");
+    src: url("./solari-departures.ttf") format("truetype");
     font-display: swap;
 }
+
+/* 日期强调色：取自参考图砖红（大号日号 + 农历月日） */
+.xh-clock { --xc-accent-text: #952f22; }
+html.dark .xh-clock { --xc-accent-text: #e07463; }
 
 /* ---------- 卡片外壳 ---------- */
 .xh-clock {
@@ -50,7 +54,7 @@
 /* 1) LCD 时钟 */
 .xc-time {
     position: relative;
-    flex: 0 0 142px;
+    flex: 0 0 100px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -59,7 +63,7 @@
     font-family: "xh-digfont", var(--xh-font-mono), monospace;
     font-size: 34px;
     line-height: 1;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     white-space: nowrap;
 }
 .xc-sec {
@@ -85,9 +89,10 @@
 }
 .xc-date-top { display: flex; align-items: baseline; gap: 9px; line-height: 1; }
 .xc-ym { font-size: 12px; font-weight: 600; white-space: nowrap; }
-.xc-day { font-size: 28px; font-weight: 700; line-height: 1; letter-spacing: -.03em; }
+.xc-day { font-size: 28px; font-weight: 700; line-height: 1; letter-spacing: -.03em; color: var(--xc-accent-text); }
 .xc-week { font-size: 11px; font-weight: 600; line-height: 1.35; }
 .xc-lunar { font-size: 10.5px; line-height: 1.35; color: var(--xh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xc-lunar .xc-lunar-md { color: var(--xc-accent-text); font-weight: 600; }
 
 /* 3) 实时天气 + 可点城市 */
 .xc-weather {
@@ -255,7 +260,7 @@ button.xc-w-city svg { width: 9px; height: 9px; flex: 0 0 9px; opacity: .8; }
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 1240px) {
-    .xc-time { flex-basis: 126px; }
+    .xc-time { flex-basis: 92px; }
     .xc-hm { font-size: 31px; }
     .xc-date { flex-basis: 170px; padding-left: 10px; padding-right: 10px; }
     .xc-weather { flex-basis: 118px; padding-left: 9px; padding-right: 9px; }
@@ -263,7 +268,7 @@ button.xc-w-city svg { width: 9px; height: 9px; flex: 0 0 9px; opacity: .8; }
     .xc-days { gap: 8px; }
 }
 @media (max-width: 1080px) {
-    .xc-time { flex-basis: 118px; }
+    .xc-time { flex-basis: 88px; }
     .xc-hm { font-size: 29px; }
     .xc-date { flex-basis: 158px; }
     .xc-day { font-size: 24px; }
@@ -274,7 +279,7 @@ button.xc-w-city svg { width: 9px; height: 9px; flex: 0 0 9px; opacity: .8; }
 }
 @media (max-width: 900px) {
     .xc-main { min-height: 62px; }
-    .xc-time { flex-basis: 106px; }
+    .xc-time { flex-basis: 82px; }
     .xc-hm { font-size: 26px; }
     .xc-date { flex-basis: 146px; }
     .xc-weather { flex-basis: 104px; }
@@ -289,7 +294,7 @@ button.xc-w-city svg { width: 9px; height: 9px; flex: 0 0 9px; opacity: .8; }
     /* 小屏独占一行，与内容区左右边缘对齐 */
     .page-head { flex-wrap: wrap; }
     .xh-clock { flex: 1 1 100%; order: 3; margin: 10px 0 0; }
-    .xc-time { flex-basis: 106px; }
+    .xc-time { flex-basis: 82px; }
     .xc-date { flex-basis: 152px; }
     .xc-weather { flex-basis: 112px; }
     .xc-lunar { display: block; }
@@ -297,7 +302,7 @@ button.xc-w-city svg { width: 9px; height: 9px; flex: 0 0 9px; opacity: .8; }
     .xc-main { min-height: 70px; }
 }
 @media (max-width: 460px) {
-    .xc-time { flex-basis: 96px; }
+    .xc-time { flex-basis: 76px; }
     .xc-hm { font-size: 24px; }
     .xc-date { flex-basis: 124px; }
     .xc-weather { flex-basis: 94px; }

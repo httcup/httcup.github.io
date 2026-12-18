@@ -105,7 +105,16 @@
         el.ym.textContent = cal ? cal.monthText : (now.getFullYear() + '年' + (now.getMonth() + 1) + '月');
         el.day.textContent = cal ? cal.dayText : pad(now.getDate());
         el.week.textContent = cal ? cal.weekday : ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][now.getDay()];
-        el.lunar.textContent = cal ? cal.lunarText : '';
+        if (cal) {
+            el.lunar.textContent = '';
+            el.lunar.appendChild(document.createTextNode(cal.lunarText.slice(0, cal.lunarText.length - cal.lunarShort.length)));
+            var lunarMd = document.createElement('span');
+            lunarMd.className = 'xc-lunar-md';
+            lunarMd.textContent = cal.lunarShort;
+            el.lunar.appendChild(lunarMd);
+        } else {
+            el.lunar.textContent = '';
+        }
         el.lunar.title = cal ? cal.lunarText + '　' + cal.ganzhiText : '';
         if (el.weekNum) el.weekNum.textContent = '第' + isoWeek(now) + '周';
     }
