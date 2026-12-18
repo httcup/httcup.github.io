@@ -1,0 +1,168 @@
+/* ============================================================
+   xh-clock.css —— 首页「时间 / 日期 / 天气」台历条
+   风格参考 kindletime（LCD 数字、细线分隔、黑白信息层级），
+   但配色 / 圆角 / 描边 / 阴影全部沿用站点卡片（.folder）规范，
+   并跟随 --xh-* 变量自动适配深色模式。
+   ============================================================ */
+
+@font-face {
+    font-family: "xh-digfont";
+    src: url("./neat-lcd.ttf") format("truetype");
+    font-display: swap;
+}
+
+/* 与 .folder / .link 同款卡片质感；占满标题与视图切换之间的剩余宽度 */
+.xh-clock {
+    flex: 1 1 auto;
+    min-width: 0;
+    align-self: center;
+    box-sizing: border-box;
+    background: var(--xh-bg);
+    color: var(--xh-text);
+    border: 1px solid var(--xh-border);
+    border-radius: var(--xh-r-xl);
+    box-shadow: var(--xh-shadow);
+    overflow: hidden;
+    font-family: var(--xh-font);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+}
+
+/* 三者垂直居中成排；原 view-switch 的 margin-left:auto 会顶开卡片，这里覆盖 */
+.page-head:has(.xh-clock) > div:first-child,
+.page-head:has(.xh-clock) .view-switch { align-self: center; }
+.page-head:has(.xh-clock) .view-switch { margin-left: 0; }
+
+.xc-main {
+    display: flex;
+    align-items: stretch;
+    height: 68px;
+}
+.xc-main > div { min-width: 0; }
+.xc-main > div + div { border-left: 1px solid var(--xh-border); }
+
+/* --- 1. LCD 时钟 --- */
+.xc-time {
+    flex: 0 0 156px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+}
+.xc-hm {
+    font-family: "xh-digfont", var(--xh-font-mono), monospace;
+    font-size: 42px;
+    line-height: 1;
+    letter-spacing: -1px;
+    white-space: nowrap;
+}
+.xc-time-sub {
+    font-size: 10px;
+    color: var(--xh-muted);
+    letter-spacing: .06em;
+}
+
+/* --- 2. 公历 / 星期 / 农历 --- */
+.xc-date {
+    flex: 0 0 226px;
+    padding: 6px 12px 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+}
+.xc-date-top { display: flex; align-items: baseline; gap: 9px; }
+.xc-ym { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.xc-day { font-size: 28px; font-weight: 700; line-height: 1; letter-spacing: -.03em; }
+.xc-week { font-size: 11px; font-weight: 600; }
+.xc-lunar { font-size: 10.5px; color: var(--xh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* --- 3. 实时天气 --- */
+.xc-weather {
+    flex: 0 0 150px;
+    padding: 6px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+}
+.xc-w-now { display: flex; align-items: center; gap: 8px; }
+.xc-w-icon { width: 28px; height: 28px; flex: 0 0 28px; display: grid; place-items: center; }
+.xc-w-icon svg { width: 26px; height: 26px; display: block; }
+.xc-temp { font-size: 23px; font-weight: 700; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
+.xc-w-desc { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xc-w-city { font-size: 10px; color: var(--xh-muted); }
+
+/* --- 4. 未来逐 3 小时预报 --- */
+.xc-hours { flex: 1 1 auto; display: flex; align-items: stretch; }
+.xc-hour {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+}
+.xc-hour + .xc-hour { border-left: 1px solid var(--xh-border); }
+.xc-h-t { font-size: 10px; color: var(--xh-muted); }
+.xc-h-i { width: 22px; height: 22px; display: grid; place-items: center; }
+.xc-h-i svg { width: 21px; height: 21px; display: block; }
+.xc-h-c { font-size: 12px; font-weight: 600; }
+
+/* --- 底栏：今明气温 / 日出日落 --- */
+.xc-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 24px;
+    padding: 0 12px;
+    border-top: 1px solid var(--xh-border);
+    font-size: 10px;
+    color: var(--xh-text-2, var(--xh-muted));
+    white-space: nowrap;
+    overflow: hidden;
+}
+.xc-foot span { overflow: hidden; text-overflow: ellipsis; }
+.xc-foot .xc-sun { color: var(--xh-muted); }
+
+/* --- 窄屏收缩 --- */
+@media (max-width: 1320px) {
+    .xc-time { flex-basis: 138px; }
+    .xc-hm { font-size: 36px; }
+    .xc-date { flex-basis: 200px; }
+    .xc-weather { flex-basis: 134px; }
+}
+@media (max-width: 1080px) {
+    .xc-time { flex-basis: 120px; }
+    .xc-hm { font-size: 32px; }
+    .xc-date { flex-basis: 180px; padding-left: 10px; padding-right: 10px; }
+    .xc-day { font-size: 24px; }
+    .xc-weather { flex-basis: 120px; padding-left: 9px; padding-right: 9px; }
+    .xc-temp { font-size: 20px; }
+    .xc-hours .xc-hour:nth-child(n + 3) { display: none; }
+}
+@media (max-width: 860px) {
+    .xc-main { height: 62px; }
+    .xc-time { flex-basis: 106px; }
+    .xc-hm { font-size: 28px; }
+    .xc-date { flex-basis: 150px; }
+    .xc-weather { flex-basis: 106px; }
+    .xc-w-icon { width: 22px; height: 22px; flex-basis: 22px; }
+    .xc-w-icon svg { width: 21px; height: 21px; }
+    .xc-temp { font-size: 18px; }
+    .xc-lunar, .xc-w-city, .xc-hours, .xc-foot .xc-sun { display: none; }
+    .xc-foot { height: 21px; }
+}
+@media (max-width: 640px) {
+    /* 小屏独占一行，与内容区左右边缘对齐 */
+    .page-head { flex-wrap: wrap; }
+    .xh-clock { flex: 1 1 100%; order: 3; margin-top: 10px; }
+    .xc-main { height: 62px; }
+    .xc-time { flex-basis: 108px; }
+    .xc-date { flex-basis: 160px; }
+    .xc-weather { flex-basis: 120px; }
+    .xc-lunar, .xc-w-city { display: block; }
+}
