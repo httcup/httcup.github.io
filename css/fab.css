@@ -140,19 +140,18 @@ html.dark .xh-modal .xh-close:hover { color: var(--xh-text, #e6e9f0); background
   padding: 12px 14px 4px; resize: none; border: 0; outline: none; background: transparent;
   font: inherit; font-size: 15px; line-height: 1.6; color: var(--xh-text, #101828);
 }
+.xh-msg-field .xh-msg-text,
+.xh-msg-field .xh-msg-text:focus,
+.xh-msg-field .xh-msg-text:focus-visible {
+  border: 0; outline: none !important; outline-offset: 0; box-shadow: none; border-radius: 0;
+}
 .xh-msg-text::placeholder { color: var(--xh-muted, #98a2b3); }
 .xh-msg-meta {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 2px 12px 8px 14px; font-size: 11px; color: var(--xh-muted, #98a2b3);
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  padding: 2px 14px 9px; font-size: 11px; color: var(--xh-muted, #98a2b3);
 }
 .xh-msg-count { font-variant-numeric: tabular-nums; }
 .xh-msg-count.over { color: #ef4444; font-weight: 600; }
-.xh-msg-tip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.xh-msg-tip kbd {
-  font-family: inherit; font-size: 10px; padding: 1px 5px; border-radius: 5px;
-  border: 1px solid var(--xh-border, #e4e7ec); background: var(--xh-bg, #fff); color: var(--xh-muted, #667085);
-}
-@media (hover: none) { .xh-msg-tip { display: none; } }
 .xh-msg-contact {
   display: flex; align-items: center; gap: 8px;
   margin-top: 10px; height: 44px; padding: 0 12px;
@@ -168,6 +167,10 @@ html.dark .xh-modal .xh-close:hover { color: var(--xh-text, #e6e9f0); background
 .xh-msg-contact input {
   flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent;
   font: inherit; font-size: 14px; color: var(--xh-text, #101828);
+}
+.xh-msg-contact input:focus,
+.xh-msg-contact input:focus-visible {
+  border: 0; outline: none !important; outline-offset: 0; box-shadow: none; border-radius: 0;
 }
 .xh-msg-contact input::placeholder { color: var(--xh-muted, #98a2b3); }
 .xh-msg-actions { display: flex; margin-top: 12px; }

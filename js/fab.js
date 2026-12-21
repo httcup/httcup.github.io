@@ -211,7 +211,7 @@
         '<p class="xh-msg-sub">我只能收到你的信息，不能回复喔，需要回复请留下您的联系方式</p>' +
         '<div class="xh-msg-field">' +
           '<textarea class="xh-msg-text" rows="4" placeholder="在这里输入要发送的内容…" maxlength="4000" aria-label="留言内容" autocomplete="off" spellcheck="false"></textarea>' +
-          '<div class="xh-msg-meta"><span class="xh-msg-tip">按 <kbd class="xh-msg-mod">Ctrl</kbd> + <kbd>Enter</kbd> 快速发送</span><span class="xh-msg-count">0 / 0</span></div>' +
+          '<div class="xh-msg-meta"><span class="xh-msg-count">0 / 0</span></div>' +
         '</div>' +
         '<div class="xh-msg-contact">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15.5v2.8a1.9 1.9 0 0 1-2.1 1.9 18.9 18.9 0 0 1-8.2-2.9 18.6 18.6 0 0 1-5.7-5.7A18.9 18.9 0 0 1 2.1 3.4 1.9 1.9 0 0 1 4 1.3h2.8a1.9 1.9 0 0 1 1.9 1.6c.1.9.3 1.8.6 2.7a1.9 1.9 0 0 1-.4 2L7.8 8.7a15.2 15.2 0 0 0 5.7 5.7l1.1-1.1a1.9 1.9 0 0 1 2-.4c.9.3 1.8.5 2.7.6a1.9 1.9 0 0 1 1.7 2Z"/></svg>' +
@@ -230,11 +230,6 @@
     var recentBox = back.querySelector('.xh-msg-list');
     var clearBtn = back.querySelector('.xh-msg-clear');
     var sending = false, coolTimer = null;
-
-    if (/Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) {
-      var mk = back.querySelector('.xh-msg-mod');
-      if (mk) mk.textContent = '⌘';
-    }
 
     function autoSize() {
       msgEl.style.height = 'auto';
