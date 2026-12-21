@@ -44,7 +44,8 @@
   },
   {
     "name": "懂片帝",
-    "value": "https://dongpian1.com/session/new?prompt="
+    "value": "https://dongpian1.com/session/new?prompt=",
+    "hidden": true
   },
   {
     "name": "微博",
