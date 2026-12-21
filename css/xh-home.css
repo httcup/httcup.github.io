@@ -692,10 +692,10 @@ html.dark .xh-pw-ok:hover { background: var(--xh-accent); color: #08211a; }
   .sect { margin-bottom: 22px; }
   .foot .wrap { padding-top: 14px; padding-bottom: 18px; }
   .foot-links { margin-left: 0; }
-  /* 手机上「扫码打开」没有意义，打赏/反馈也退到次要位置 */
+  /* 手机上「扫码打开」没有意义，打赏/公众号二维码也退到次要位置（留言反馈保留） */
   #xh-fab .xh-fab-scan,
   #xh-fab .xh-fab-reward,
-  #xh-fab .xh-fab-feedback { display: none; }
+  #xh-fab .xh-fab-wechat { display: none; }
 }
 
 
