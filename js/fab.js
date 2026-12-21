@@ -139,8 +139,10 @@
     return d.getFullYear() + '-' + msgPad(d.getMonth() + 1) + '-' + msgPad(d.getDate()) + ' ' +
       msgPad(d.getHours()) + ':' + msgPad(d.getMinutes()) + ':' + msgPad(d.getSeconds());
   }
+  var MSG_SITE = 'https://xhxh.vip/';
   function msgText(text, contactVal, date) {
-    return '📮 新投稿\n内容：' + text + '\n联系方式：' + (contactVal || '未填写') + '\n发送时间：' + msgTime(date);
+    return '📮 新投稿\n内容：' + text + '\n联系方式：' + (contactVal || '未填写') +
+      '\n发送时间：' + msgTime(date) + '\n网站：' + MSG_SITE;
   }
   var MSG_BASE_BYTES = msgBytes(msgText('', '', new Date(2020, 0, 1, 0, 0, 0)));
   var MSG_LIMIT_BYTES = MSG_MAX_BYTES - MSG_BASE_BYTES;
