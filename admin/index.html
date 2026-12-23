@@ -10,9 +10,9 @@
 	<title>书签后台 · 小胡小胡的书签收藏</title>
 	<link rel="icon" type="image/png" sizes="32x32" href="../assets/icon/icon-32.png">
 	<link rel="icon" type="image/png" sizes="16x16" href="../assets/icon/icon-16.png">
-	<link rel="stylesheet" href="admin.css?v=20261217b">
+	<link rel="stylesheet" href="admin.css?v=20261223a">
 	<!-- 放在 head 里同步执行：先定好主题避免闪烁，DOM 就绪后再初始化界面 -->
-	<script src="admin.js?v=20261217b"></script>
+	<script src="admin.js?v=20261223a"></script>
 </head>
 
 <body>
@@ -114,6 +114,15 @@
 					<input id="treeFilter" class="input input-sm" type="search" placeholder="筛选分类名称…" autocomplete="off" spellcheck="false" aria-label="筛选分类">
 				</div>
 				<nav class="tree" id="tree"></nav>
+				<a class="side-plugin" href="../download/pintree-exporter.zip" download="pintree-exporter.zip" title="下载 Chrome 书签导出插件（zip）。解压后在 chrome://extensions 打开开发者模式，点「加载已解压的扩展程序」选择解压出的文件夹。">
+					<span class="side-plugin-ico" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+					</span>
+					<span class="side-plugin-txt">
+						<span class="side-plugin-title">下载书签导出插件</span>
+						<span class="side-plugin-sub">Chrome 扩展 · 选择 / 重命名 / 加锁</span>
+					</span>
+				</a>
 				<div class="side-foot">
 					<a href="../" target="_blank" rel="noopener">打开前台站点 ↗</a>
 					<a href="https://github.com/httcup/httcup.github.io/actions" target="_blank" rel="noopener">部署记录 ↗</a>
