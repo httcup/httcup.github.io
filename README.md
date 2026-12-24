@@ -2,6 +2,12 @@
 
 [English](README.md) | [中文](README.zh.md)
 
+## Custom bookmark exporter plugin
+
+- Admin sidebar button: <https://xhxh.vip/download/pintree-exporter.zip>
+- Repo file: `download/pintree-exporter.zip` (<https://github.com/httcup/httcup.github.io/blob/gh-pages/download/pintree-exporter.zip>)
+- Plugin source & build: <https://github.com/httcup/pintree-exporter> (`dist/pintree-exporter.zip`)
+
 Pintree is an open-source project that aims to convert browser bookmarks into a navigation website. With just a few simple steps, you can transform your bookmarks into a beautiful and user-friendly navigation page.
 
 ## Features and Goals

@@ -2,6 +2,12 @@
 
 [English](README.md) | [中文](README.zh.md)
 
+## 本站定制：书签导出插件
+
+- 后台侧栏底部「下载书签导出插件」：<https://xhxh.vip/download/pintree-exporter.zip>
+- 仓库文件：`download/pintree-exporter.zip`（<https://github.com/httcup/httcup.github.io/blob/gh-pages/download/pintree-exporter.zip>）
+- 插件源码与打包文件：<https://github.com/httcup/pintree-exporter>（`dist/pintree-exporter.zip`）
+
 Pintree 是一个开源项目，旨在将浏览器书签导出成导航网站。通过简单的几步操作，就可以将书签转换成一个美观且易用的导航页面。
 
 ## 项目功能和目标
