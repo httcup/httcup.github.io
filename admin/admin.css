@@ -511,6 +511,7 @@ select.input { padding-right: 30px; background-image: linear-gradient(45deg, tra
 .tile[data-t="3"] { background: var(--xh-t3-bg); color: var(--xh-t3-fg); }
 .tile[data-t="4"] { background: var(--xh-t4-bg); color: var(--xh-t4-fg); }
 .tile[data-t="5"] { background: var(--xh-t5-bg); color: var(--xh-t5-fg); }
+.tile.has-icon[data-t] { background: #fff; color: transparent; }
 
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .row-title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
