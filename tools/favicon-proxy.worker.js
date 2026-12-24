@@ -1,8 +1,10 @@
 /**
  * 139t favicon 代理（Cloudflare Worker）
  * 用法：GET https://fav.139t.cn/<domain>   或   /?domain=<domain>（调试加 &debug=1）
- * 逻辑：并行尝试 /favicon.ico 与首页 <link rel="icon">（含 data: 内联 SVG）→ apple-touch-icon；
- *       成功缓存 30 天，失败（404）负缓存 6 小时，前端 <img onerror> 回退字母色块。
+ * 逻辑（参考 xinac721/favicon-api 的「源站优先 + 第三方兜底」思路）：
+ *   1. 源站：并行尝试 /favicon.ico 与首页 <link rel="icon">（含 data: 内联 SVG）→ apple-touch-icon；
+ *   2. 兜底：源站拿不到或被拦截时，并行请求第三方图标源 a.favicon.im（高清 PNG）、t3.gstatic.cn/faviconV2、icons.duckduckgo.com，按优先级取第一个合法图片；
+ *   3. 成功缓存 30 天，全部失败（404）负缓存 6 小时，前端 <img onerror> 回退字母色块。
  */
 const TTL_OK = 60 * 60 * 24 * 30;
 const TTL_MISS = 60 * 60 * 6;
@@ -214,8 +216,52 @@ async function resolveIcon(domain) {
 	}).catch(function () { return null; });
 
 	const direct = await directP;
-	if (direct) return direct;
-	return await outP;
+	if (direct) { direct.source = 'origin'; return direct; }
+	const fromPage = await outP;
+	if (fromPage) { fromPage.source = 'origin'; return fromPage; }
+	// 源站没有可用图标（或返回 403/412 被拦截）→ 第三方图标源兜底
+	const fromProvider = await resolveProviderIcon(domain);
+	if (fromProvider) return fromProvider;
+	return null;
+}
+
+/** 第三方图标源（源站失败/被墙/被 CF 拦截时兜底），按数组顺序为优先级 */
+const PROVIDERS = [
+	{
+		name: 'favicon.im',
+		url: function (d) { return 'https://a.favicon.im/' + d; }
+	},
+	{
+		name: 'gstatic',
+		url: function (d) { return 'https://t3.gstatic.cn/faviconV2?client=SOCIAL&fallback_opts=TYPE,SIZE,URL&type=FAVICON&size=128&url=' + encodeURIComponent('https://' + d); }
+	},
+	{
+		name: 'duckduckgo',
+		url: function (d) { return 'https://icons.duckduckgo.com/ip3/' + d + '.ico'; }
+	}
+];
+
+/** 识别第三方源的占位图（例如 favicon.im 对无图标站点返回的灰色 f 圆标 SVG），当失败处理 */
+function isPlaceholderIcon(item) {
+	if (!item) return true;
+	if (item.type === 'image/svg+xml') {
+		const txt = new TextDecoder('utf-8').decode(new Uint8Array(item.buf, 0, Math.min(700, item.buf.byteLength)));
+		if (/#808080/i.test(txt) && /<text[^>]*>\s*f\s*<\/text>/i.test(txt)) return true;
+	}
+	return false;
+}
+
+async function resolveProviderIcon(domain) {
+	const got = await Promise.all(PROVIDERS.map(function (p) {
+		return fetchIcon(p.url(domain)).catch(function () { return null; });
+	}));
+	for (let i = 0; i < got.length; i++) {
+		if (got[i] && !isPlaceholderIcon(got[i])) {
+			got[i].source = PROVIDERS[i].name;
+			return got[i];
+		}
+	}
+	return null;
 }
 
 function missResponse(domain) {
@@ -253,6 +299,23 @@ async function debugInfo(domain) {
 	for (let i = 0; i < links.length && i < 2; i++) {
 		if (/^https?:/i.test(links[i])) await probe('link' + (i + 1), links[i]);
 	}
+	out.providers = [];
+	for (let p = 0; p < PROVIDERS.length; p++) {
+		const u = PROVIDERS[p].url(domain);
+		const ctrl = new AbortController();
+		const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+		const t0 = Date.now();
+		try {
+			const res = await fetch(u, { redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': UA, 'Accept': '*/*' } });
+			const ct = res.headers.get('content-type') || '';
+			const buf = await res.arrayBuffer();
+			out.providers.push({ name: PROVIDERS[p].name, url: u, status: res.status, ct: ct, size: buf.byteLength, sniff: sniffType(buf, ct), ms: Date.now() - t0 });
+		} catch (e) {
+			out.providers.push({ name: PROVIDERS[p].name, url: u, error: String(e && e.message || e), ms: Date.now() - t0 });
+		} finally {
+			clearTimeout(timer);
+		}
+	}
 	return out;
 }
 
@@ -289,7 +352,7 @@ export default {
 		}
 
 		const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
-		const cacheKey = cache ? new Request(url.origin + '/__cache__/' + domain, { method: 'GET' }) : null;
+		const cacheKey = cache ? new Request(url.origin + '/__cache__/v3/' + domain, { method: 'GET' }) : null;
 		if (cache) {
 			try {
 				const hit = await cache.match(cacheKey);
@@ -317,7 +380,8 @@ export default {
 
 		const headers = cors({
 			'content-type': icon.type,
-			'cache-control': 'public, max-age=' + TTL_OK + ', immutable'
+			'cache-control': 'public, max-age=' + TTL_OK + ', immutable',
+			'x-fav-source': icon.source || 'origin'
 		});
 		if (cache) {
 			const put = cache.put(cacheKey, new Response(icon.buf.slice(0), {
@@ -325,7 +389,8 @@ export default {
 				headers: {
 					'content-type': icon.type,
 					'cache-control': 'public, max-age=' + TTL_OK,
-					'x-fav-status': 'ok'
+					'x-fav-status': 'ok',
+					'x-fav-source': icon.source || 'origin'
 				}
 			})).catch(function () {});
 			try { if (ctx && ctx.waitUntil) ctx.waitUntil(put); } catch (e) {}
