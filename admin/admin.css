@@ -528,6 +528,7 @@ select.input { padding-right: 30px; background-image: linear-gradient(45deg, tra
 .act:hover { background: var(--xh-surface); color: var(--xh-text); }
 .act.is-danger:hover { background: var(--adm-danger-tint); color: var(--adm-danger); }
 .act svg { width: 15.5px; height: 15.5px; }
+.act-open { text-decoration: none; cursor: pointer; }
 
 /* 空状态 */
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 44px 16px; color: var(--xh-muted); text-align: center; border: 1px dashed var(--xh-border-strong); border-radius: 12px; background: var(--xh-bg); }

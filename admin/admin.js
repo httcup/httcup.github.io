@@ -48,6 +48,7 @@
     grip: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
     listPlus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h10M4 12h10M4 18h6"/><path d="M18 11v8M14 15h8"/></svg>',
+    external: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-1.9h4"/></svg>',
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
     move: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.2l1.8 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M9 13h6M12.5 10.5 15 13l-2.5 2.5"/></svg>',
@@ -993,6 +994,20 @@
     b.appendChild(svg(icon));
     return b;
   }
+  /* 打开网址按钮（新标签页），放在编辑按钮前面 */
+  function openLinkBtn(link) {
+    var a = document.createElement('a');
+    a.className = 'act act-open';
+    a.href = link.url || '#';
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.title = '打开网址' + (link.url ? '：' + link.url : '');
+    a.setAttribute('aria-label', '打开网址：' + (link.title || link.url || ''));
+    a.appendChild(svg('external'));
+    a.addEventListener('click', function (e) { e.stopPropagation(); });
+    a.addEventListener('dblclick', function (e) { e.stopPropagation(); });
+    return a;
+  }
   function handleEl() {
     var h = el('span', 'handle');
     h.draggable = true;
@@ -1059,6 +1074,7 @@
     row.appendChild(main);
 
     var acts = el('div', 'row-acts');
+    acts.appendChild(openLinkBtn(link));
     acts.appendChild(actBtn('edit', '编辑', 'edit'));
     acts.appendChild(actBtn('move', '移动到…', 'move'));
     acts.appendChild(actBtn('delete', '删除', 'trash', 'is-danger'));
@@ -1585,6 +1601,7 @@
           var p = findParent(link);
           if (p) openFolder(p.parent, link);
         });
+        acts.appendChild(openLinkBtn(link));
         acts.appendChild(editBtn);
         acts.appendChild(locBtn);
         row.appendChild(acts);
