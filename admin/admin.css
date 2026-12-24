@@ -493,7 +493,15 @@ select.input { padding-right: 30px; background-image: linear-gradient(45deg, tra
   width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center;
   font-weight: 600; font-size: 13.5px; line-height: 1; user-select: none;
+  position: relative; overflow: hidden;
 }
+.tile.has-icon { background: #fff; color: transparent; }
+.tile-img {
+  position: absolute; left: 2px; top: 2px; width: calc(100% - 4px); height: calc(100% - 4px);
+  object-fit: contain; display: block; opacity: 0; border-radius: 6px;
+  transition: opacity .12s;
+}
+.tile.has-icon .tile-img { opacity: 1; }
 .tile-folder { background: var(--xh-surface); color: var(--xh-muted); }
 .row:hover .tile-folder { color: var(--xh-accent-ink); background: var(--xh-accent-tint); }
 .tile-folder svg { width: 17px; height: 17px; }

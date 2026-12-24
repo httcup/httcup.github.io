@@ -523,6 +523,51 @@
     var ch = /[\u4e00-\u9fa5]/.test(first) ? first : (base.charAt(0) || '?').toUpperCase();
     return { ch: ch, tone: toneOf(host || name) };
   }
+  /* 书签图标：优先 link.icon，其次 fav.139t.cn 代理；都失败则保留字母色块 */
+  var ADM_FAVICON_BASE = 'https://fav.139t.cn/';
+  function adminFaviconSrc(url) {
+    try {
+      var u = new URL(url, location.href);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+      var h = u.hostname.toLowerCase();
+      if (!h || h === 'localhost' || h.indexOf('.') < 0 || /^\d+(?:\.\d+){3}$/.test(h)) return '';
+      return ADM_FAVICON_BASE + encodeURIComponent(h);
+    } catch (e) { return ''; }
+  }
+  function adminIconSrc(link) {
+    var raw = link && link.icon != null ? String(link.icon).trim() : '';
+    if (raw) {
+      try {
+        var u = new URL(raw, location.href);
+        if (u.protocol === 'http:' || u.protocol === 'https:') return u.href;
+      } catch (e) {}
+    }
+    return adminFaviconSrc(link && link.url);
+  }
+  function linkTile(link) {
+    var mg = monogram(link.title, link.url);
+    var tile = el('span', 'tile');
+    tile.dataset.t = String(mg.tone);
+    tile.textContent = mg.ch;
+    tile.setAttribute('aria-hidden', 'true');
+    var src = adminIconSrc(link);
+    if (src) {
+      var img = document.createElement('img');
+      img.className = 'tile-img';
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('load', function () { tile.classList.add('has-icon'); });
+      img.addEventListener('error', function () {
+        tile.classList.remove('has-icon');
+        if (img.parentNode) img.parentNode.removeChild(img);
+      });
+      img.src = src;
+      tile.appendChild(img);
+    }
+    return tile;
+  }
   function markText(text, q) {
     var s = String(text == null ? '' : text);
     var frag = document.createDocumentFragment();
@@ -1006,12 +1051,7 @@
     cb.addEventListener('change', function () { toggleSelect(link, cb.checked, row); });
     row.appendChild(cb);
 
-    var mg = monogram(link.title, link.url);
-    var tile = el('span', 'tile');
-    tile.dataset.t = String(mg.tone);
-    tile.textContent = mg.ch;
-    tile.setAttribute('aria-hidden', 'true');
-    row.appendChild(tile);
+    row.appendChild(linkTile(link));
 
     var main = el('div', 'row-main');
     main.appendChild(el('div', 'row-title', link.title || '(无标题)'));
@@ -1526,11 +1566,7 @@
       links.slice(0, L_LIMIT).forEach(function (item) {
         var link = item.node;
         var row = el('div', 'row search-row');
-        var mg = monogram(link.title, link.url);
-        var tile = el('span', 'tile');
-        tile.dataset.t = String(mg.tone);
-        tile.textContent = mg.ch;
-        row.appendChild(tile);
+        row.appendChild(linkTile(link));
         var main = el('div', 'row-main');
         main.appendChild(el('div', 'row-title')).appendChild(markText(link.title || '(无标题)', q));
         main.appendChild(el('div', 'row-url')).appendChild(markText(link.url || '', q));
