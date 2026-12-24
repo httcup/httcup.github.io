@@ -427,6 +427,41 @@
     return btn;
   }
 
+  /* 网站图标：优先 link.icon（手动指定）→ 自建 favicon 代理 → 加载失败回退现有的字母色块 */
+  var FAVICON_BASE = 'https://fav.139t.cn/';
+  function faviconSrc(url) {
+    try {
+      var u = new URL(url, location.href);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+      var h = u.hostname.toLowerCase();
+      if (!h || h === 'localhost' || h.indexOf('.') < 0 || /^\d+(?:\.\d+){3}$/.test(h)) return '';
+      return FAVICON_BASE + encodeURIComponent(h);
+    } catch (e) { return ''; }
+  }
+  function buildLinkIcon(link, mg) {
+    var tile = el('span', 'mono');
+    tile.setAttribute('data-t', String(mg.tone));
+    tile.setAttribute('aria-hidden', 'true');
+    tile.appendChild(el('span', 'mono-ch', mg.ch));
+    var src = link.icon && String(link.icon).trim() ? String(link.icon).trim() : faviconSrc(link.url);
+    if (src) {
+      var img = document.createElement('img');
+      img.className = 'mono-img';
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('load', function () { tile.classList.add('ok'); });
+      img.addEventListener('error', function () {
+        tile.classList.remove('ok');
+        if (img.parentNode) img.parentNode.removeChild(img);
+      });
+      img.src = src;
+      tile.appendChild(img);
+    }
+    return tile;
+  }
+
   function buildLinkCard(link, q) {
     var desc = linkDesc(link);
     var a = el('a', 'link');
@@ -436,10 +471,7 @@
     a.title = link.title + (desc ? '\n' + desc : '') + '\n' + link.url + (link.path ? '\n' + link.path : '');
 
     var mg = monogram(link.title, link.url);
-    var tile = el('span', 'mono');
-    tile.setAttribute('data-t', String(mg.tone));
-    tile.textContent = mg.ch;
-    tile.setAttribute('aria-hidden', 'true');
+    var tile = buildLinkIcon(link, mg);
 
     var meta = el('span', 'link-meta');
     var name = el('span', 'link-name');
