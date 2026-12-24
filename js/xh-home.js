@@ -438,12 +438,21 @@
       return FAVICON_BASE + encodeURIComponent(h);
     } catch (e) { return ''; }
   }
+  function iconSrcOf(link) {
+    var s = link.icon && String(link.icon).trim();
+    if (!s) return '';
+    try {
+      var u = new URL(s, location.href);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+      return u.href;
+    } catch (e) { return ''; }
+  }
   function buildLinkIcon(link, mg) {
     var tile = el('span', 'mono');
     tile.setAttribute('data-t', String(mg.tone));
     tile.setAttribute('aria-hidden', 'true');
     tile.appendChild(el('span', 'mono-ch', mg.ch));
-    var src = link.icon && String(link.icon).trim() ? String(link.icon).trim() : faviconSrc(link.url);
+    var src = iconSrcOf(link) || faviconSrc(link.url);
     if (src) {
       var img = document.createElement('img');
       img.className = 'mono-img';

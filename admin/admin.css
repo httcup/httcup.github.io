@@ -185,6 +185,11 @@ select.input { padding-right: 30px; background-image: linear-gradient(45deg, tra
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > label { font-size: 13px; font-weight: 600; color: var(--xh-text-2); }
 .hint { font-size: 12px; color: var(--xh-muted); line-height: 1.55; }
+.icon-row { display: flex; align-items: center; gap: 8px; }
+.icon-row .input { flex: 1; min-width: 0; }
+.icon-prev-wrap { flex: none; width: 38px; height: 38px; border: 1px dashed var(--xh-border-strong); border-radius: 8px; background: var(--xh-bg); display: inline-flex; align-items: center; justify-content: center; overflow: hidden; }
+.icon-prev { width: 22px; height: 22px; object-fit: contain; display: block; }
+.icon-prev[hidden] { display: none; }
 .field-err { font-size: 12.5px; color: var(--adm-danger); font-weight: 500; }
 .field-warn { font-size: 12.5px; color: var(--adm-warn); }
 

@@ -1635,6 +1635,26 @@
     var d = link.desc != null ? link.desc : link.description;
     return d == null ? '' : String(d).trim();
   }
+  /* 书签自定义图标地址（icon 字段） */
+  function linkIconOf(link) {
+    return link && link.icon != null ? String(link.icon).trim() : '';
+  }
+  /* 校验 / 规范化图标地址：只接受 http(s)，缺协议时补 https:// */
+  function normalizeIconUrl(raw) {
+    var s = String(raw == null ? '' : raw).trim();
+    if (!s) return { ok: true, url: '' };
+    if (/\s/.test(s)) return { ok: false, error: '图标地址中不能包含空格' };
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) s = 'https://' + s;
+    var scheme = s.slice(0, s.indexOf(':')).toLowerCase();
+    if (scheme !== 'http' && scheme !== 'https') return { ok: false, error: '图标地址只支持 http / https 链接' };
+    try {
+      var u = new URL(s);
+      if (!u.hostname || (u.hostname.indexOf('.') === -1 && u.hostname !== 'localhost' && u.hostname.indexOf(':') === -1)) throw new Error('bad host');
+    } catch (e) {
+      return { ok: false, error: '图标地址格式不正确，请检查一下' };
+    }
+    return { ok: true, url: s };
+  }
 
   function openLinkModal(mode, link) {
     var editing = mode === 'edit' && !!link;
@@ -1656,6 +1676,24 @@
     descIn.id = 'lkDesc'; descIn.rows = 2; descIn.maxLength = 300;
     descIn.placeholder = '一句话介绍这个网站（选填）';
     descIn.value = editing ? linkDescOf(link) : '';
+
+    var iconIn = el('input', 'input');
+    iconIn.type = 'text'; iconIn.id = 'lkIcon'; iconIn.maxLength = 500;
+    iconIn.placeholder = 'https://example.com/favicon.ico（选填）';
+    iconIn.inputMode = 'url'; iconIn.spellcheck = false; iconIn.autocapitalize = 'off'; iconIn.autocomplete = 'off';
+    iconIn.value = editing ? linkIconOf(link) : '';
+    var iconPrev = el('img', 'icon-prev');
+    iconPrev.alt = ''; iconPrev.referrerPolicy = 'no-referrer'; iconPrev.hidden = true;
+    var iconPrevWrap = el('span', 'icon-prev-wrap');
+    iconPrevWrap.appendChild(iconPrev);
+    function syncIconPrev() {
+      var r = normalizeIconUrl(iconIn.value);
+      if (r.ok && r.url) { iconPrev.src = r.url; iconPrev.hidden = false; }
+      else { iconPrev.removeAttribute('src'); iconPrev.hidden = true; }
+    }
+    iconPrev.addEventListener('load', function () { iconPrev.classList.add('ok'); iconPrev.hidden = false; });
+    iconPrev.addEventListener('error', function () { iconPrev.classList.remove('ok'); iconPrev.hidden = true; });
+    iconIn.addEventListener('input', function () { iconPrev.classList.remove('ok'); syncIconPrev(); });
 
     var sel = el('select', 'input');
     sel.id = 'lkFolder';
@@ -1680,6 +1718,12 @@
     var dl = el('label', '', '网站介绍（选填）'); dl.htmlFor = 'lkDesc';
     var dh = el('p', 'hint', '显示在书签卡片标题下方，最多两行；留空则和以前一样显示网址。');
     descField.appendChild(dl); descField.appendChild(descIn); descField.appendChild(dh);
+    var iconField = el('div', 'field');
+    var il = el('label', '', '图标地址（选填）'); il.htmlFor = 'lkIcon';
+    var ih = el('p', 'hint', '填一张图片的直链作为网站 logo；留空则自动抓取网站图标，抓取失败时显示字母色块。');
+    var iconRow = el('div', 'icon-row');
+    iconRow.appendChild(iconIn); iconRow.appendChild(iconPrevWrap);
+    iconField.appendChild(il); iconField.appendChild(iconRow); iconField.appendChild(ih);
     var folderField = el('div', 'field');
     var fl = el('label', '', '所属分类'); fl.htmlFor = 'lkFolder';
     folderField.appendChild(fl); folderField.appendChild(sel);
@@ -1707,6 +1751,9 @@
       err.hidden = true;
       var title = titleIn.value.trim();
       var desc = descIn.value.replace(/\s+/g, ' ').trim();
+      var ir = normalizeIconUrl(iconIn.value);
+      if (!ir.ok) { showErr(ir.error); iconIn.focus(); return; }
+      var icon = ir.url;
       var r = normalizeUrl(urlIn.value);
       if (!r.ok) { showErr(r.error); urlIn.focus(); return; }
       if (!title) title = hostTitle(r.url);
@@ -1714,7 +1761,7 @@
       if (editing) {
         var p = findParent(link);
         if (!p) { showErr('找不到这个书签所在的分类，请刷新页面重试。'); return; }
-        if (link.title === title && link.url === r.url && linkDescOf(link) === desc && p.parent === target) { closeModal(); return; }
+        if (link.title === title && link.url === r.url && linkDescOf(link) === desc && linkIconOf(link) === icon && p.parent === target) { closeModal(); return; }
         var moved = p.parent !== target;
         closeModal();
         mutate((moved ? '移动并编辑书签「' : '编辑书签「') + title + '」', function () {
@@ -1722,6 +1769,7 @@
           link.url = r.url;
           if (desc) link.desc = desc; else delete link.desc;
           delete link.description;
+          if (icon) link.icon = icon; else delete link.icon;
           if (moved) {
             var cur = findParent(link);
             if (cur) cur.parent.children.splice(cur.index, 1);
@@ -1733,6 +1781,7 @@
         mutate('新增书签「' + title + '」', function () {
           var item = { type: 'link', title: title, url: r.url };
           if (desc) item.desc = desc;
+          if (icon) item.icon = icon;
           target.children.push(item);
         });
         toast('已添加「' + title + '」' + (target !== currentFolder() ? '到「' + target.title + '」' : ''), 'ok');
@@ -1745,6 +1794,7 @@
       build: function (body) {
         body.appendChild(titleField);
         body.appendChild(urlField);
+        body.appendChild(iconField);
         body.appendChild(descField);
         body.appendChild(folderField);
         body.appendChild(err);
@@ -1755,6 +1805,7 @@
       ]
     });
     updateDup();
+    syncIconPrev();
   }
 
   /* ==========================================================================
