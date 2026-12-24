@@ -198,6 +198,15 @@
     var d = link.desc != null ? link.desc : link.description;
     return d == null ? '' : String(d).trim();
   }
+  function linkTags(link) {
+    if (!link || !Array.isArray(link.tags)) return [];
+    var out = [];
+    link.tags.forEach(function (t) {
+      var v = String(t == null ? '' : t).replace(/^#+/, '').trim();
+      if (v && out.indexOf(v) < 0) out.push(v);
+    });
+    return out;
+  }
 
   function indexAll(node, pathTitles, out, folders) {
     var kids = node.children || [];
@@ -209,14 +218,16 @@
       } else if (it.url) {
         var py = pinyinOf(it.title || '');
         var ds = linkDesc(it);
+        var tgs = linkTags(it);
         out.push({
           title: it.title || '',
           url: it.url,
           desc: ds,
+          tags: tgs,
           path: pathTitles.join(' / '),
           init: py.init,
           full: py.full,
-          hay: (it.title || '').toLowerCase() + ' ' + it.url.toLowerCase() + (ds ? ' ' + ds.toLowerCase() : '')
+          hay: (it.title || '').toLowerCase() + ' ' + it.url.toLowerCase() + (ds ? ' ' + ds.toLowerCase() : '') + (tgs.length ? ' ' + tgs.join(' ').toLowerCase() : '')
         });
       }
     }
@@ -473,11 +484,12 @@
 
   function buildLinkCard(link, q) {
     var desc = linkDesc(link);
+    var tagList = linkTags(link);
     var a = el('a', 'link');
     a.href = link.url;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
-    a.title = link.title + (desc ? '\n' + desc : '') + '\n' + link.url + (link.path ? '\n' + link.path : '');
+    a.title = link.title + (desc ? '\n' + desc : '') + (tagList.length ? '\n标签：' + tagList.join('、') : '') + '\n' + link.url + (link.path ? '\n' + link.path : '');
 
     var mg = monogram(link.title, link.url);
     var tile = buildLinkIcon(link, mg);

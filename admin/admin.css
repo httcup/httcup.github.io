@@ -434,6 +434,7 @@ select.input { padding-right: 30px; background-image: linear-gradient(45deg, tra
 .switch input:focus-visible + .switch-track { outline: 2px solid var(--xh-accent); outline-offset: 2px; }
 
 .row.is-hidden-engine .tile, .row.is-hidden-engine .row-main { opacity: .5; }
+.row-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .row.is-hidden-engine .row-url { text-decoration: line-through; text-decoration-color: var(--xh-border-strong); }
 .act:disabled { opacity: .28; pointer-events: none; }
 .engine-row .row-acts { opacity: 1; }
