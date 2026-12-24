@@ -47,13 +47,14 @@
     "title": "书签栏",
     "children": [
       { "type": "folder", "title": "我的加密书签", "lock": "IA==", "children": [] },
-      { "type": "link", "title": "百度", "url": "https://www.baidu.com/" }
+      { "type": "link", "title": "百度", "url": "https://www.baidu.com/", "desc": "全球最大的中文搜索引擎，支持网页、图片、知道等搜索。" }
     ]
   }
 ]
 ```
 
 - 顶层是只含一个根分类的数组；`folder` 有 `children`，`link` 有 `url`。
+- `link` 可选 `desc`（网站介绍）：前台卡片标题下方会显示这段文字（最多两行），留空则照旧显示网址；兼容旧字段名 `description`。可点书签编辑弹窗里的「网站介绍（选填）」修改。
 - `lock` 是密码的 base64（`btoa(密码)`），只是前台访问时的简单校验，**不是真正的加密**，数据内容仍是明文。
 - 发布时输出紧凑单行 JSON（`JSON.stringify`），与原文件一致。
 

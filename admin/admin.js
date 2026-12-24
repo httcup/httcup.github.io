@@ -1629,6 +1629,13 @@
   /* ==========================================================================
      弹窗 · 书签（新增 / 编辑）
      ========================================================================== */
+  /* 书签简介字段兼容 desc / description */
+  function linkDescOf(link) {
+    if (!link) return '';
+    var d = link.desc != null ? link.desc : link.description;
+    return d == null ? '' : String(d).trim();
+  }
+
   function openLinkModal(mode, link) {
     var editing = mode === 'edit' && !!link;
     var curParent = editing ? (findParent(link) || {}).parent : currentFolder();
@@ -1644,6 +1651,11 @@
     urlIn.type = 'text'; urlIn.id = 'lkUrl'; urlIn.placeholder = 'https://example.com/';
     urlIn.inputMode = 'url'; urlIn.spellcheck = false; urlIn.autocapitalize = 'off'; urlIn.autocomplete = 'off';
     urlIn.value = editing ? link.url : '';
+
+    var descIn = el('textarea', 'input input-desc');
+    descIn.id = 'lkDesc'; descIn.rows = 2; descIn.maxLength = 300;
+    descIn.placeholder = '一句话介绍这个网站（选填）';
+    descIn.value = editing ? linkDescOf(link) : '';
 
     var sel = el('select', 'input');
     sel.id = 'lkFolder';
@@ -1664,6 +1676,10 @@
     var urlField = el('div', 'field');
     var ul = el('label', '', '网址'); ul.htmlFor = 'lkUrl';
     urlField.appendChild(ul); urlField.appendChild(urlIn); urlField.appendChild(dup);
+    var descField = el('div', 'field');
+    var dl = el('label', '', '网站介绍（选填）'); dl.htmlFor = 'lkDesc';
+    var dh = el('p', 'hint', '显示在书签卡片标题下方，最多两行；留空则和以前一样显示网址。');
+    descField.appendChild(dl); descField.appendChild(descIn); descField.appendChild(dh);
     var folderField = el('div', 'field');
     var fl = el('label', '', '所属分类'); fl.htmlFor = 'lkFolder';
     folderField.appendChild(fl); folderField.appendChild(sel);
@@ -1690,6 +1706,7 @@
     function submit() {
       err.hidden = true;
       var title = titleIn.value.trim();
+      var desc = descIn.value.replace(/\s+/g, ' ').trim();
       var r = normalizeUrl(urlIn.value);
       if (!r.ok) { showErr(r.error); urlIn.focus(); return; }
       if (!title) title = hostTitle(r.url);
@@ -1697,12 +1714,14 @@
       if (editing) {
         var p = findParent(link);
         if (!p) { showErr('找不到这个书签所在的分类，请刷新页面重试。'); return; }
-        if (link.title === title && link.url === r.url && p.parent === target) { closeModal(); return; }
+        if (link.title === title && link.url === r.url && linkDescOf(link) === desc && p.parent === target) { closeModal(); return; }
         var moved = p.parent !== target;
         closeModal();
         mutate((moved ? '移动并编辑书签「' : '编辑书签「') + title + '」', function () {
           link.title = title;
           link.url = r.url;
+          if (desc) link.desc = desc; else delete link.desc;
+          delete link.description;
           if (moved) {
             var cur = findParent(link);
             if (cur) cur.parent.children.splice(cur.index, 1);
@@ -1712,7 +1731,9 @@
       } else {
         closeModal();
         mutate('新增书签「' + title + '」', function () {
-          target.children.push({ type: 'link', title: title, url: r.url });
+          var item = { type: 'link', title: title, url: r.url };
+          if (desc) item.desc = desc;
+          target.children.push(item);
         });
         toast('已添加「' + title + '」' + (target !== currentFolder() ? '到「' + target.title + '」' : ''), 'ok');
       }
@@ -1724,6 +1745,7 @@
       build: function (body) {
         body.appendChild(titleField);
         body.appendChild(urlField);
+        body.appendChild(descField);
         body.appendChild(folderField);
         body.appendChild(err);
       },

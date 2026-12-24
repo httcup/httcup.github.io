@@ -179,6 +179,7 @@ code { font-family: var(--xh-font-mono); font-size: .92em; background: var(--xh-
 .input:focus { outline: none; border-color: var(--xh-accent); box-shadow: 0 0 0 3px var(--xh-ring); }
 .input-sm { height: 32px; font-size: 13px; border-radius: 7px; }
 textarea.input { height: auto; padding: 9px 11px; line-height: 1.6; resize: vertical; min-height: 150px; font-family: var(--xh-font-mono); font-size: 12.5px; }
+textarea.input.input-desc { min-height: 64px; height: auto; font-family: inherit; font-size: 13.5px; line-height: 1.55; padding: 8px 11px; }
 select.input { padding-right: 30px; background-image: linear-gradient(45deg, transparent 50%, var(--xh-muted) 50%), linear-gradient(135deg, var(--xh-muted) 50%, transparent 50%); background-position: calc(100% - 15px) 16px, calc(100% - 10px) 16px; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
 
 .field { display: flex; flex-direction: column; gap: 6px; }

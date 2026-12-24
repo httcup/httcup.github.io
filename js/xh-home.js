@@ -192,6 +192,13 @@
     return _promise;
   }
 
+  /* 书签简介：字段名兼容 desc / description，空则返回 '' */
+  function linkDesc(link) {
+    if (!link) return '';
+    var d = link.desc != null ? link.desc : link.description;
+    return d == null ? '' : String(d).trim();
+  }
+
   function indexAll(node, pathTitles, out, folders) {
     var kids = node.children || [];
     for (var i = 0; i < kids.length; i++) {
@@ -201,13 +208,15 @@
         indexAll(it, pathTitles.concat(it.title), out, folders);
       } else if (it.url) {
         var py = pinyinOf(it.title || '');
+        var ds = linkDesc(it);
         out.push({
           title: it.title || '',
           url: it.url,
+          desc: ds,
           path: pathTitles.join(' / '),
           init: py.init,
           full: py.full,
-          hay: (it.title || '').toLowerCase() + ' ' + it.url.toLowerCase()
+          hay: (it.title || '').toLowerCase() + ' ' + it.url.toLowerCase() + (ds ? ' ' + ds.toLowerCase() : '')
         });
       }
     }
@@ -419,11 +428,12 @@
   }
 
   function buildLinkCard(link, q) {
+    var desc = linkDesc(link);
     var a = el('a', 'link');
     a.href = link.url;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
-    a.title = link.title + '\n' + link.url + (link.path ? '\n' + link.path : '');
+    a.title = link.title + (desc ? '\n' + desc : '') + '\n' + link.url + (link.path ? '\n' + link.path : '');
 
     var mg = monogram(link.title, link.url);
     var tile = el('span', 'mono');
@@ -434,11 +444,18 @@
     var meta = el('span', 'link-meta');
     var name = el('span', 'link-name');
     name.innerHTML = highlight(link.title, q);
-    var url = el('span', 'link-url');
-    var clean = String(link.url).replace(/^https?:\/\//, '').replace(/\/$/, '');
-    url.innerHTML = highlight(clean, q);
     meta.appendChild(name);
-    meta.appendChild(url);
+    if (desc) {
+      a.classList.add('has-desc');
+      var d = el('span', 'link-desc');
+      d.innerHTML = highlight(desc, q);
+      meta.appendChild(d);
+    } else {
+      var url = el('span', 'link-url');
+      var clean = String(link.url).replace(/^https?:\/\//, '').replace(/\/$/, '');
+      url.innerHTML = highlight(clean, q);
+      meta.appendChild(url);
+    }
 
     a.appendChild(tile);
     a.appendChild(meta);

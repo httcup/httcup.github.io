@@ -435,7 +435,7 @@ main { flex: 1 1 auto; padding-bottom: 40px; }
 }
 .link {
   display: flex; align-items: center; gap: 10px; min-width: 0;
-  height: 54px; padding: 0 12px;
+  height: auto; min-height: 54px; padding: 7px 12px;
   background: var(--xh-bg);
   border: 1px solid var(--xh-border);
   border-radius: var(--xh-r-xl);
@@ -465,10 +465,16 @@ main { flex: 1 1 auto; padding-bottom: 40px; }
   font-size: 13px; font-weight: 600; color: var(--xh-text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.link-url {
+.link-url, .link-desc {
   font-size: 11px; color: var(--xh-muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* 有网站介绍时显示在标题下方（最多两行），取代原来的网址行 */
+.link-desc {
+  white-space: normal; line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.link-desc mark { border-radius: 2px; padding: 0 1px; }
 
 /* 键盘选中（搜索结果 ↑↓ 导航） */
 .link.is-cursor, .folder.is-cursor {
@@ -479,10 +485,15 @@ main { flex: 1 1 auto; padding-bottom: 40px; }
 /* 列表视图 */
 body[data-view="list"] .folders { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 body[data-view="list"] .links { grid-template-columns: 1fr; }
-body[data-view="list"] .link { height: 48px; }
+body[data-view="list"] .link { height: 48px; min-height: 48px; padding: 0 12px; }
 body[data-view="list"] .link-meta { flex-direction: row; align-items: baseline; gap: 10px; }
 body[data-view="list"] .link-name { flex: 0 1 auto; }
-body[data-view="list"] .link-url { flex: 1 1 auto; }
+body[data-view="list"] .link-url,
+body[data-view="list"] .link-desc { flex: 1 1 auto; min-width: 0; }
+body[data-view="list"] .link-desc {
+  display: block; white-space: nowrap; line-height: inherit;
+  -webkit-line-clamp: unset;
+}
 
 /* 「展开全部」尾卡 */
 .more-card {
@@ -685,10 +696,11 @@ html.dark .xh-pw-ok:hover { background: var(--xh-accent); color: #08211a; }
   .links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   /* minmax(0,1fr) 而不是 1fr：1fr 的最小值是 auto，会被卡片内容撑破视口 */
   body[data-view="list"] .links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .link { height: 56px; padding: 0 10px; gap: 8px; }
+  .link { min-height: 56px; padding: 7px 10px; gap: 8px; }
+  .link.has-desc { padding-top: 7px; padding-bottom: 7px; }
   .link .mono { width: 24px; height: 24px; border-radius: 6px; font-size: 11px; }
   .link-name { font-size: 12.5px; }
-  .link-url { font-size: 10.5px; }
+  .link-url, .link-desc { font-size: 10.5px; }
   .sect { margin-bottom: 22px; }
   .foot .wrap { padding-top: 14px; padding-bottom: 18px; }
   .foot-links { margin-left: 0; }
